@@ -1,0 +1,3 @@
+import { useEffect,useState } from "react";
+import { getSchemes,getUsers } from "../services/api.js";
+export default function Dashboard(){const [counts,setCounts]=useState({schemes:0,users:0});useEffect(()=>{Promise.all([getSchemes(),getUsers()]).then(([schemes,users])=>setCounts({schemes:schemes.length,users:users.length}))},[]);return <section><p className="section-label">OVERVIEW</p><h1>Dashboard</h1><div className="stats-grid"><article className="stat-card"><b>{counts.schemes}</b><span>Published schemes</span></article><article className="stat-card"><b>{counts.users}</b><span>Registered users</span></article></div></section>}

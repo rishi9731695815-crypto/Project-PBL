@@ -1,0 +1,53 @@
+.flip-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 250px;
+  perspective: 1100px;
+  outline: none;
+  cursor: pointer;
+}
+
+.flip-card:focus-visible { border-radius: 15px; outline: 3px solid #75aaff; outline-offset: 3px; }
+.flip-card-rotor { position: absolute; inset: 0; transform-style: preserve-3d; }
+.flip-card-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: stretch;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  border-radius: 15px;
+  border: 1px solid rgb(125 160 223 / 23%);
+  background:
+    radial-gradient(ellipse at 90% 5%, rgb(49 103 201 / 20%), transparent 58%),
+    linear-gradient(145deg, #101f3b, #0b1428 90%);
+}
+.flip-card-back { transform: rotateY(180deg); }
+.scheme-flip-copy { display: flex; flex: 1; flex-direction: column; align-items: flex-start; padding: 24px 22px 21px; }
+.scheme-flip-copy h3 { max-width: calc(100% - 4px); margin: auto 0; font-size: clamp(1.25rem, 1.6vw, 1.65rem); line-height: 1.3; letter-spacing: -.035em; }
+.scheme-flip-copy .category-tag { flex: 0 0 auto; }
+.flip-prompt { display: inline-flex; align-items: center; gap: 7px; margin-top: auto; color: #9bbdf4; font-size: .8rem; font-weight: 650; }
+.scheme-flip-back { padding-top: 20px; }
+.scheme-flip-back > p { margin: 17px 0 14px; color: #c7d3e8; font-size: .91rem; line-height: 1.55; }
+.flip-benefit { display: grid; gap: 3px; margin-bottom: 10px; padding: 10px 12px; width: 100%; border-radius: 10px; background: rgb(100 143 218 / 10%); }
+.flip-benefit span { color: #9aabc7; font-size: .72rem; }
+.flip-benefit strong { color: #eef4ff; font-size: .88rem; }
+.scheme-flip-back small { margin: 0 0 10px; color: #aab9d2; line-height: 1.4; }
+.scheme-flip-back .flip-prompt { font-size: .72rem; }
+
+.flip-scheme-card { position: relative; display: block; min-height: 292px; padding: 7px; overflow: visible; border-radius: 20px; }
+.flip-scheme-card .scheme-flip { height: 100%; min-height: 276px; }
+.flip-scheme-card .scheme-bookmark { position: absolute; z-index: 2; top: 17px; right: 17px; width: 34px; height: 34px; border: 1px solid rgb(167 191 234 / 20%); border-radius: 10px; background: #14213b; color: #b8c8e6; }
+.flip-scheme-card .scheme-bookmark:hover,
+.flip-scheme-card .scheme-bookmark.is-saved { color: #a7caff; background: #1b3562; }
+.scheme-view-more { position: absolute; z-index: 3; right: 20px; bottom: 19px; display: inline-flex; align-items: center; gap: 7px; min-height: 37px; padding: 0 12px; border: 1px solid rgb(131 168 231 / 34%); border-radius: 10px; color: #f2f6ff; background: #2467d8; font-weight: 700; cursor: pointer; }
+.scheme-view-more:hover { background: #3479ec; }
+
+@media (max-width: 760px) {
+  .flip-scheme-card { min-height: 266px; }
+  .flip-scheme-card .scheme-flip { min-height: 250px; }
+  .scheme-flip-copy { padding: 20px 18px 18px; }
+  .scheme-flip-back > p { font-size: .86rem; }
+}

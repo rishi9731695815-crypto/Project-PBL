@@ -1,0 +1,2 @@
+import { Link, NavLink } from "react-router-dom";
+export default function AdminLayout({children}){return <div className="admin-layout"><aside className="admin-sidebar"><Link to="/admin/dashboard"><b>JanSahay Admin</b></Link><NavLink to="/admin/dashboard">Dashboard</NavLink><NavLink to="/admin/schemes">Schemes</NavLink><NavLink to="/admin/categories">Categories</NavLink><NavLink to="/admin/users">Users</NavLink><NavLink to="/admin/settings">Settings</NavLink><Link to="/">← Back to site</Link></aside><main className="admin-content">{children||<h1>Admin area</h1>}</main></div>}

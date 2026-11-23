@@ -1,0 +1,33 @@
+.scheme-save-toggle {
+  position: absolute;
+  z-index: 4;
+  top: 17px;
+  right: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 1px solid rgb(138 169 222 / 25%);
+  border-radius: 999px;
+  color: #b8c8e6;
+  background: #14213b;
+  cursor: pointer;
+  isolation: isolate;
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.scheme-save-toggle:hover { border-color: rgb(126 171 242 / 55%); color: #edf4ff; background: #1a2c4d; }
+.scheme-save-toggle:focus-visible { outline: 3px solid #75aaff; outline-offset: 3px; }
+.scheme-save-toggle.is-saved { border-color: rgb(102 157 245 / 45%); color: #eff6ff; background: #2056a6; box-shadow: 0 5px 15px rgb(32 86 166 / 28%); }
+.scheme-save-icon { position: relative; z-index: 1; display: grid; flex: 0 0 17px; width: 17px; height: 18px; place-items: center; }
+.scheme-save-icon-inner { display: grid; place-items: center; transform-origin: 50% 0%; }
+.scheme-save-label { position: relative; z-index: 1; white-space: nowrap; font-size: .76rem; font-weight: 700; }
+.scheme-save-wave { position: absolute; z-index: 0; top: 50%; left: 18px; width: 16px; height: 16px; border: 1px solid rgb(171 205 255 / 55%); border-radius: 50%; opacity: 0; transform: translate(-50%, -50%) scale(.55); pointer-events: none; }
+.scheme-save-toggle.is-saved .scheme-save-wave { animation: scheme-save-wave 580ms ease-out both; }
+@keyframes scheme-save-wave { 0% { opacity: .65; transform: translate(-50%, -50%) scale(.55); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(2.8); } }
+@media (prefers-reduced-motion: reduce) {
+  .scheme-save-toggle, .scheme-save-wave { transition: none; animation-duration: .01ms !important; }
+}

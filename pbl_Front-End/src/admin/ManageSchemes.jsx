@@ -1,0 +1,4 @@
+import { Link } from "react-router-dom";
+import { useSchemes } from "../hooks/useSchemes.js";
+import { saveSchemes } from "../services/api.js";
+export default function ManageSchemes(){const {schemes,setSchemes,refresh}=useSchemes();async function remove(id){if(!window.confirm("Delete this scheme?"))return;const next=schemes.filter(s=>String(s.id??s._id)!==String(id));setSchemes(next);await saveSchemes(next);refresh()}return <section><div className="section-heading"><h1>Manage schemes</h1><Link className="primary-button" to="/admin/schemes/new">Add scheme</Link></div><div className="admin-table">{schemes.map(s=><div className="admin-row" key={s.id??s._id}><span><b>{s.name}</b><small>{s.category}</small></span><span><Link to={`/admin/schemes/${s.id??s._id}/edit`}>Edit</Link><button className="text-button" onClick={()=>remove(s.id??s._id)}>Delete</button></span></div>)}</div></section>}
