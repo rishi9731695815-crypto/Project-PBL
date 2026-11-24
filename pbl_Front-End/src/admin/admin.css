@@ -43,6 +43,29 @@
 @media(max-width:640px){.admin-user-row{gap:10px}.admin-user-details{min-width:calc(100% - 60px)}.admin-user-actions{width:100%;margin-left:46px}.admin-user-action{flex:1}}
 .admin-form-panel .admin-form-wide{grid-column:1/-1}
 .admin-form-panel .admin-field-help{color:#91a3c5;font-size:11px;font-weight:400}
+.admin-primary:disabled{cursor:wait;opacity:.8;transform:none;filter:none}
+.admin-loading-spinner,.chat-loading-spinner{animation:jan-sahay-spin .8s linear infinite}
 .admin-form-actions>button.admin-delete-scheme{margin-left:auto;padding:10px 12px;border:1px solid #74384f;border-radius:8px;color:#ffbdc1;background:#321c2b;font-size:13px;font-weight:650;cursor:pointer}
 .admin-form-actions>button.admin-delete-scheme:hover{border-color:#b44c64;background:#47202f;color:#fff}
 @media(max-width:640px){.admin-form-actions>button.admin-delete-scheme{margin-left:0}}
+.admin-shell{transition:grid-template-columns .24s ease}
+.admin-sidebar-header{display:flex;align-items:flex-start;gap:6px}
+.admin-sidebar-header .admin-brand{flex:1;min-width:0}
+.admin-sidebar-toggle{flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;margin-top:5px;border:1px solid #263a5b;border-radius:9px;color:#a9c2eb;background:#0b1730;cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+.admin-sidebar-toggle:hover{border-color:#5d8fe0;color:#eff6ff;background:#14294c}
+.admin-shell.admin-shell-collapsed{grid-template-columns:84px minmax(0,1fr)}
+.admin-shell-collapsed .admin-sidebar{align-items:center;padding-inline:12px}
+.admin-shell-collapsed .admin-sidebar-header{width:100%;flex-direction:column;align-items:center;gap:10px}
+.admin-shell-collapsed .admin-brand{justify-content:center;padding:5px 0 10px}
+.admin-shell-collapsed .admin-brand>span:last-child,.admin-shell-collapsed .admin-nav-label,.admin-shell-collapsed .admin-nav-text,.admin-shell-collapsed .admin-nav-count{display:none}
+.admin-shell-collapsed .admin-sidebar-toggle{margin-top:0}
+.admin-shell-collapsed .admin-sidebar>button{width:100%;justify-content:center;padding-inline:8px}
+@media(max-width:640px){
+  .admin-sidebar-header{align-items:center}
+  .admin-shell.admin-shell-collapsed{grid-template-columns:1fr}
+  .admin-shell-collapsed .admin-sidebar{align-items:center;gap:6px}
+  .admin-shell-collapsed .admin-sidebar-header{width:auto;flex-direction:row;gap:2px}
+  .admin-shell-collapsed .admin-brand{padding:0 4px;flex:0 0 auto}
+  .admin-shell-collapsed .admin-sidebar-toggle{flex:0 0 34px}
+  .admin-shell-collapsed .admin-sidebar>button{width:auto;min-width:38px;padding:10px 8px}
+}

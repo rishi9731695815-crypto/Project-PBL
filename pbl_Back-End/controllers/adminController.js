@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import User from "../models/User.js";
 import Scheme from "../models/Scheme.js";
+import SchemeApplication from "../models/SchemeApplication.js";
 
 const publicUser = (user) => ({ id: String(user._id), name: user.name, email: user.email, role: user.role || "user", isAdmin: user.role === "admin" || user.isAdmin === true, isSuspended: user.isSuspended === true, lastActiveAt: user.lastActiveAt || null, createdAt: user.createdAt });
 
@@ -47,6 +48,53 @@ export async function updateUser(req, res) {
   return res.json({ user: publicUser(target) });
 }
 
+export async function trackSchemeApplication(req, res) {
+  const schemeId = String(req.params.id || "").trim();
+  const schemeName = String(req.body?.schemeName || "").trim();
+  if (!schemeId || schemeId.length > 120 || !schemeName || schemeName.length > 200) {
+    return res.status(400).json({ message: "Provide a valid scheme id and name." });
+  }
+  await SchemeApplication.create({ schemeId, schemeName });
+  return res.status(202).json({ accepted: true });
+}
+
+export async function listTrendingSchemes(_req, res) {
+  const since = new Date();
+  since.setUTCHours(0, 0, 0, 0);
+  since.setUTCDate(since.getUTCDate() - 29);
+  const dailyCounts = await SchemeApplication.aggregate([
+    { $match: { createdAt: { $gte: since } } },
+    { $sort: { createdAt: -1 } },
+    { $group: {
+      _id: {
+        schemeId: "$schemeId",
+        day: { $dateToString: { format: "%Y-%m-%d", date: "$createdAt", timezone: "UTC" } },
+      },
+      name: { $first: "$schemeName" },
+      applications: { $sum: 1 },
+    } },
+    { $project: { _id: 0, schemeId: "$_id.schemeId", day: "$_id.day", name: 1, applications: 1 } },
+    { $sort: { day: 1, name: 1 } },
+  ]);
+  const totals = new Map();
+  const dailyByKey = new Map();
+  for (const entry of dailyCounts) {
+    const current = totals.get(entry.schemeId) || { schemeId: entry.schemeId, name: entry.name, applications: 0 };
+    current.name = entry.name;
+    current.applications += entry.applications;
+    totals.set(entry.schemeId, current);
+    dailyByKey.set(`${entry.day}:${entry.schemeId}`, entry.applications);
+  }
+  const topSchemes = [...totals.values()].sort((a, b) => b.applications - a.applications || a.name.localeCompare(b.name)).slice(0, 5);
+  const chartData = Array.from({ length: 30 }, (_, index) => {
+    const date = new Date(since);
+    date.setUTCDate(since.getUTCDate() + index);
+    const day = date.toISOString().slice(0, 10);
+    return Object.assign({ day }, ...topSchemes.map((scheme) => ({ [scheme.schemeId]: dailyByKey.get(`${day}:${scheme.schemeId}`) || 0 })));
+  });
+  return res.json({ topSchemes, chartData });
+}
+
 export async function listSchemes(_req, res) {
   const schemes = await Scheme.find().sort({ createdAt: -1 }).lean();
   return res.json({ schemes });
@@ -63,7 +111,20 @@ export async function replaceSchemes(req, res) {
     const id = String(item.id || item._id || randomUUID());
     cleaned.push({ ...item, id, name: item.name.trim(), category: item.category.trim() });
   }
-  await Scheme.deleteMany({});
-  if (cleaned.length) await Scheme.insertMany(cleaned, { ordered: true });
+  if (cleaned.length) {
+    const now = new Date();
+    const operations = cleaned.map((item) => {
+      const { _id, createdAt, updatedAt, ...fields } = item;
+      return { updateOne: {
+        filter: { id: item.id },
+        update: { $set: { ...fields, updatedAt: now }, $setOnInsert: { createdAt: now } },
+        upsert: true,
+      } };
+    });
+    await Scheme.bulkWrite(operations, { ordered: true, timestamps: false });
+    await Scheme.deleteMany({ id: { $nin: cleaned.map((item) => item.id) } });
+  } else {
+    await Scheme.deleteMany({});
+  }
   return res.json({ schemes: cleaned });
 }

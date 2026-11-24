@@ -8,8 +8,7 @@ import SchemeInfoModal from "./components/SchemeInfoModal.jsx";
 import Welcome from "./pages/Welcome.jsx";
 import { schemes } from "./data/schemes.js";
 import { useAuth } from "./context/AuthContext.jsx";
-import { getAccountSavedSchemes, saveAccountSavedSchemes } from "./services/api.js";
-import { getSchemes } from "./services/api.js";
+import { getAccountSavedSchemes, getSchemes, saveAccountSavedSchemes } from "./services/api.js";
 import { translations } from "./lib/translations.js";
 import "./App.css";
 
@@ -51,7 +50,7 @@ function pathForPage(page, schemeId) {
 }
 
 export default function App() {
-  const { user, requestSignup, verifySignup, requestLogin, verifyLogin, resendOtp, updateProfile, logout } = useAuth();
+  const { user, requestSignup, verifySignup, requestLogin, verifyLogin, signInWithGoogle, resendOtp, updateProfile, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const reduceMotion = useReducedMotion();
@@ -101,7 +100,11 @@ export default function App() {
     return () => { active = false; };
   }, [user?.id]);
 
-  useEffect(() => { getSchemes().then(setCatalogue); }, []);
+  useEffect(() => {
+    let active = true;
+    getSchemes().then((items) => { if (active) setCatalogue(items); });
+    return () => { active = false; };
+  }, [currentPage]);
 
   const t = (key) => translations[language]?.[key] ?? translations.en[key] ?? key;
   const labels = {
@@ -219,8 +222,21 @@ export default function App() {
     } catch (error) { setAuthError(error.message); return false; }
   }
 
-  function handleGoogleSignIn() {
-    setAuthError("Google sign-in needs an OAuth client ID and a verified authentication endpoint before it can be enabled.");
+  async function handleGoogleSignIn(credential) {
+    if (!credential) {
+      setAuthError("Google sign-in is not configured yet. Add the Google web client ID to the front-end and back-end .env files.");
+      return false;
+    }
+    setAuthError("");
+    try {
+      await signInWithGoogle(credential);
+      setAuthChallenge(null);
+      continueAfterAuth("home");
+      return true;
+    } catch (error) {
+      setAuthError(error.message || "Could not sign in with Google.");
+      return false;
+    }
   }
 
   async function submitSignup(event) {
@@ -231,7 +247,7 @@ export default function App() {
       return;
     }
     try {
-      const challenge = await requestSignup({ name: values.get("name"), phone: String(values.get("phone") || "").replace(/[^+\d]/g, ""), dob: values.get("dob"), email: values.get("email"), password: values.get("password") });
+      const challenge = await requestSignup({ name: values.get("name"), phone: String(values.get("phone") || "").replace(/[^+\d]/g, ""), dob: values.get("dob"), email: values.get("email"), password: values.get("password"), preferredCategories: values.getAll("preferredCategories") });
       setAuthChallenge({ ...challenge, purpose: "signup" });
       setAuthError("");
     } catch (error) { setAuthError(error.message || t("authExists")); }
@@ -304,11 +320,11 @@ export default function App() {
         <motion.div key={authPage ? "auth" : currentPage} className="page-transition" initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? undefined : { opacity: 0, y: -8 }} transition={{ duration: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}>
           <Suspense fallback={<div style={{ minHeight: "65vh" }} aria-label="Loading page" />}>
           {currentPage === "intro" && <Welcome t={t} onNavigate={navigateTo} />}
-          {currentPage === "home" && <Home t={t} navigateTo={navigateTo} openAssistant={() => openModal("assistant")} />}
+          {currentPage === "home" && <Home t={t} navigateTo={navigateTo} openAssistant={() => openModal("assistant")} user={user} onDetails={openModal} />}
           {currentPage === "matcher" && <Matcher catalogue={catalogue} t={t} localized={localized} onDetails={openModal} />}
           {currentPage === "explore" && <Schemes schemes={catalogue} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} />}
           {currentPage === "saved" && <SavedSchemes schemes={catalogue} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} onBrowseAll={() => navigateTo("explore")} />}
-          {authPage && <AuthPage mode={currentPage === "register" ? "signup" : "login"} t={t} error={authError} challenge={authChallenge} required={Boolean(pendingAction)} language={language} onLanguageChange={changeLanguage} onSubmit={currentPage === "register" ? submitSignup : submitLogin} onVerifyOTP={currentPage === "register" ? verifySignupCode : verifyLoginCode} onOtpVerified={() => { setAuthChallenge(null); continueAfterAuth(currentPage === "register" ? "profile" : "home"); }} onClearError={() => setAuthError("")} onResendOTP={resendAuthCode} onCancelOTP={cancelOtp} onNavigate={navigateTo} onHome={() => navigateTo("intro")} onGoogleSignIn={handleGoogleSignIn} />}
+          {authPage && <AuthPage mode={currentPage === "register" ? "signup" : "login"} t={t} categories={[...new Set([...schemes.flatMap((scheme) => scheme.audience || []), ...catalogue.flatMap((scheme) => scheme.audience || [])].filter(Boolean))].sort()} error={authError} challenge={authChallenge} required={Boolean(pendingAction)} language={language} onLanguageChange={changeLanguage} onSubmit={currentPage === "register" ? submitSignup : submitLogin} onVerifyOTP={currentPage === "register" ? verifySignupCode : verifyLoginCode} onOtpVerified={() => { setAuthChallenge(null); continueAfterAuth("home"); }} onClearError={() => setAuthError("")} onResendOTP={resendAuthCode} onCancelOTP={cancelOtp} onNavigate={navigateTo} onHome={() => navigateTo("intro")} onGoogleSignIn={handleGoogleSignIn} />}
           {currentPage === "profile" && user && <Profile user={user} savedCount={saved.length} language={language} onLanguageChange={changeLanguage} onUpdateProfile={updateProfile} t={t} />}
           {currentPage === "details" && <SchemeDetails schemeId={selectedSchemeId} t={t} localized={localized} onBack={backFromDetails} />}
           {currentPage === "notfound" && <NotFound />}
@@ -332,7 +348,7 @@ export default function App() {
       </AnimatePresence>
     </main>
 
-    {modal === "assistant" && <SchemeAssistant onClose={() => setModal(null)} allSchemes={schemes} t={t} />}
+    {modal === "assistant" && <SchemeAssistant onClose={() => setModal(null)} allSchemes={schemes} user={user} t={t} />}
     {modal?.type === "scheme-info" && <SchemeInfoModal scheme={modal.scheme} onClose={() => setModal(null)} t={t} localized={localized} />}
     {!authPage && !introPage && currentPage !== "about" && <SchemeDock savedCount={saved.length} currentPage={activePage} isAssistantOpen={modal === "assistant"} isAdmin={user?.role === "admin" || user?.isAdmin === true} onAdmin={() => navigateTo("admin")} t={t} onHome={() => navigateTo("home")} onExplore={() => navigateTo("explore")} onFindMatch={() => navigateTo("matcher")} onSaved={() => navigateTo("explore", true)} onAssistant={() => openModal("assistant")} onProfile={() => navigateTo("profile")} />}
   </div>;

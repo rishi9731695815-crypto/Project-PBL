@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { ArrowUpRight, X } from "lucide-react";
+import { trackSchemeApplication } from "../services/api.js";
 
 export default function SchemeInfoModal({ scheme, onClose, t, localized }) {
   useEffect(() => {
@@ -30,7 +31,7 @@ export default function SchemeInfoModal({ scheme, onClose, t, localized }) {
         </section>
       </div>
       <p className="scheme-info-note">{scheme.checklistNote} {t("checklistNotice")}</p>
-      <a className="scheme-info-official" href={scheme.official} target="_blank" rel="noreferrer">
+      <a className="scheme-info-official" href={scheme.official} target="_blank" rel="noreferrer" onClick={() => trackSchemeApplication(scheme.id, scheme.name)}>
         {t("officialApplicationLink")} <ArrowUpRight size={17} />
       </a>
     </section>

@@ -56,6 +56,11 @@ export function AuthProvider({ children }) {
     catch (error) { throw new Error(apiMessage(error, "Could not verify the sign-in code.")); }
   }
 
+  async function signInWithGoogle(credential) {
+    try { return saveSession((await client.post("/auth/google", { credential })).data); }
+    catch (error) { throw new Error(apiMessage(error, "Could not sign in with Google.")); }
+  }
+
   async function updateProfile(updates) {
     if (!user) throw new Error("Sign in to update your profile.");
     try {
@@ -73,7 +78,7 @@ export function AuthProvider({ children }) {
     setUser(null);
   }
 
-  const value = useMemo(() => ({ user, requestSignup, verifySignup, requestLogin, verifyLogin, resendOtp, updateProfile, logout }), [user]);
+  const value = useMemo(() => ({ user, requestSignup, verifySignup, requestLogin, verifyLogin, signInWithGoogle, resendOtp, updateProfile, logout }), [user]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

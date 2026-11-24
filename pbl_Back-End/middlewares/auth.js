@@ -1,6 +1,20 @@
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
 
+export async function optionalAuth(req, _res, next) {
+  try {
+    const token = req.headers.authorization?.replace(/^Bearer\s+/i, "");
+    if (token) {
+      const claims = jwt.verify(token, process.env.JWT_SECRET);
+      const user = await User.findById(claims.sub);
+      if (user && user.isSuspended !== true) req.user = user;
+    }
+  } catch {
+    // Chat remains available as a guest when no valid session is present.
+  }
+  return next();
+}
+
 export async function requireAuth(req, res, next) {
   try {
     const token = req.headers.authorization?.replace(/^Bearer\s+/i, "");

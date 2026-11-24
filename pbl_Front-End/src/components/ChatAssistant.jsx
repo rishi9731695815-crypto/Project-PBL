@@ -1,4 +1,42 @@
-import { useState } from "react";
-import { ArrowUp } from "lucide-react";
-const reply=(q)=>{const s=q.toLowerCase();const topic=["agriculture","education","healthcare","housing","business","financial"].find(x=>s.includes(x));return topic?`You can explore ${topic} schemes on the Schemes page. Open a scheme to review its summary, then confirm current eligibility on its official government website.`:"Tell me which area you are interested in, such as education, agriculture, healthcare, housing, or small business. I can help you find the matching category."};
-export default function ChatAssistant(){const [input,setInput]=useState("");const [messages,setMessages]=useState([{from:"assistant",text:"Hello! I can help you find government schemes by topic. What are you looking for?"}]);function send(e){e.preventDefault();const text=input.trim();if(!text)return;setMessages(m=>[...m,{from:"user",text},{from:"assistant",text:reply(text)}]);setInput("")};return <section className="chat-box"><div className="chat-messages">{messages.map((m,i)=><p key={i} className={`chat-message ${m.from=== "user"?"user-message":"bot-message"}`}>{m.text}</p>)}</div><form className="chat-form" onSubmit={send}><input value={input} onChange={e=>setInput(e.target.value)} placeholder="Ask about a scheme..."/><button aria-label="Send"><ArrowUp size={18}/></button></form><small>Demo assistant. Verify details with official sources.</small></section>}
+import { useEffect, useRef, useState } from "react";
+import { ArrowUp, LoaderCircle } from "lucide-react";
+import { askAssistant } from "../services/api.js";
+import AssistantMarkdown from "./AssistantMarkdown.jsx";
+import { readAssistantChat, saveAssistantChat } from "./assistantChatSession.js";
+
+function assistantErrorMessage(error) {
+  if (error.response?.data?.message) return error.response.data.message;
+  if (error.code === "ECONNABORTED") return "The assistant took too long to respond. Please try again.";
+  return "Could not connect to the JanSahay backend. Make sure the backend server is running, then try again.";
+}
+
+export default function ChatAssistant() {
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [messages, setMessages] = useState(() => readAssistantChat("Hello! Ask me about JanSahay, available schemes, your saved schemes, or current trends."));
+  const messagesRef = useRef(null);
+  useEffect(() => { saveAssistantChat(messages); }, [messages]);
+  useEffect(() => {
+    const conversation = messagesRef.current;
+    if (conversation) conversation.scrollTo({ top: conversation.scrollHeight, behavior: "smooth" });
+  }, [messages, busy]);
+
+  async function send(event) {
+    event.preventDefault();
+    const text = input.trim();
+    if (!text || busy) return;
+    setMessages((items) => [...items, { role: "user", text }]);
+    setInput("");
+    setBusy(true);
+    try {
+      const answer = await askAssistant(text);
+      setMessages((items) => [...items, { role: "assistant", text: answer }]);
+    } catch (error) {
+      setMessages((items) => [...items, { role: "assistant", text: assistantErrorMessage(error) }]);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className="chat-box"><div ref={messagesRef} className="chat-messages" aria-live="polite">{messages.map((message, index) => <div key={index} className={`chat-message ${message.role === "user" ? "user-message" : "bot-message"}`}>{message.role === "assistant" ? <AssistantMarkdown>{message.text}</AssistantMarkdown> : message.text}</div>)}{busy && <p className="chat-message bot-message">Thinking…</p>}</div><form className="chat-form" onSubmit={send}><input value={input} onChange={(event) => { setInput(event.target.value); if (messagesRef.current) messagesRef.current.scrollTop = messagesRef.current.scrollHeight; }} placeholder="Ask about a scheme or what's trending…" disabled={busy}/><button aria-label={busy ? "Sending message" : "Send"} disabled={busy || !input.trim()}>{busy ? <LoaderCircle size={18} className="chat-loading-spinner"/> : <ArrowUp size={18}/>}</button></form><small>Chat messages and relevant public scheme details are sent to Groq. Your name and saved-scheme lookups stay on JanSahay. Verify requirements with official sources.</small></section>;
+}

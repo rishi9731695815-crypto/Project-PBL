@@ -12,6 +12,8 @@ const AuthBackdrop = memo(function AuthBackdrop({ fixed = false }) {
   </div>;
 });
 
+const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
+
 export default function AuthPage({
   mode,
   t,
@@ -29,6 +31,7 @@ export default function AuthPage({
   onNavigate,
   onHome,
   onGoogleSignIn,
+  categories = [],
 }) {
   const isSignup = mode === "signup";
   const pendingChallenge = challenge?.purpose === (isSignup ? "signup" : "login") ? challenge : null;
@@ -40,8 +43,54 @@ export default function AuthPage({
   const [otpPhase, setOtpPhase] = useState("idle");
   const [otpProgress, setOtpProgress] = useState(0);
   const [sendingCode, setSendingCode] = useState(false);
+  const authCardRef = useRef(null);
   const otpRefs = useRef([]);
+  const googleButtonRef = useRef(null);
+  const googleCallbackRef = useRef(onGoogleSignIn);
   const sendLock = useRef(false);
+
+  useEffect(() => { googleCallbackRef.current = onGoogleSignIn; }, [onGoogleSignIn]);
+
+  useEffect(() => {
+    authCardRef.current?.scrollTo({ top: 0 });
+    authCardRef.current?.querySelector(".auth-form-panel")?.scrollTo({ top: 0 });
+  }, [mode]);
+
+  useEffect(() => {
+    if (!googleClientId || pendingChallenge || !googleButtonRef.current) return undefined;
+    let timer;
+    let cancelled = false;
+    const renderGoogleButton = () => {
+      if (cancelled) return;
+      const googleIdentity = window.google?.accounts?.id;
+      if (!googleIdentity) {
+        timer = window.setTimeout(renderGoogleButton, 100);
+        return;
+      }
+      googleIdentity.initialize({
+        client_id: googleClientId,
+        callback: (response) => {
+          if (!response?.credential) return;
+          const result = googleCallbackRef.current?.(response.credential);
+          Promise.resolve(result).finally(() => {});
+        },
+        auto_select: false,
+        cancel_on_tap_outside: true,
+      });
+      const width = Math.max(220, Math.min(440, Math.floor(googleButtonRef.current.getBoundingClientRect().width)));
+      googleIdentity.renderButton(googleButtonRef.current, {
+        type: "standard",
+        theme: "outline",
+        size: "large",
+        text: isSignup ? "signup_with" : "signin_with",
+        shape: "rectangular",
+        logo_alignment: "center",
+        width,
+      });
+    };
+    renderGoogleButton();
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [isSignup, pendingChallenge]);
 
   useEffect(() => {
     if (!pendingChallenge?.resendAt) {
@@ -179,7 +228,7 @@ export default function AuthPage({
     <>
     <AuthBackdrop fixed />
     <section className="auth-page-wrap">
-      <section className={`auth-layout ${isSignup ? "auth-layout-signup" : "auth-layout-login"}`}>
+      <section ref={authCardRef} className={`auth-layout ${isSignup ? "auth-layout-signup" : "auth-layout-login"}`}>
         <aside className="auth-brand-panel">
           <button className="auth-back" type="button" onClick={onHome}>
             <ArrowLeft size={17} /> {t("home")}
@@ -218,15 +267,12 @@ export default function AuthPage({
           </div>}
           {required && <p className="auth-required-note">{t("authRequired")}</p>}
 
-          {!pendingChallenge && <button className="auth-google-button" type="button" onClick={onGoogleSignIn}>
-            <svg viewBox="0 0 48 48" aria-hidden="true">
-              <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.3l7.8 6.1C12.3 13.5 17.7 9.5 24 9.5Z" />
-              <path fill="#4285F4" d="M46.1 24.5c0-1.6-.2-3.2-.5-4.7H24v9h12.4c-.6 3-2.3 5.6-4.8 7.3l7.5 5.8c4.4-4.1 7-10.1 7-17.4Z" />
-              <path fill="#FBBC05" d="M10.4 28.6a14.7 14.7 0 0 1 0-9.2l-7.8-6.1a24 24 0 0 0 0 21.4l7.8-6.1Z" />
-              <path fill="#34A853" d="M24 48c6.5 0 12-2.1 16-5.9l-7.5-5.8c-2.1 1.4-4.8 2.2-8.5 2.2-6.3 0-11.7-4-13.6-9.5l-7.8 6.1C6.5 42.6 14.6 48 24 48Z" />
-            </svg>
-            <span>Continue with Google</span>
-          </button>}
+          {!pendingChallenge && <div className="auth-google-area">
+            {googleClientId
+              ? <div ref={googleButtonRef} className="auth-google-button" aria-label={isSignup ? "Sign up with Google" : "Sign in with Google"} />
+              : <><button className="auth-google-button auth-google-unconfigured" type="button" onClick={() => onGoogleSignIn?.()}><span className="auth-google-mark" aria-hidden="true">G</span><span>Continue with Google</span></button><p className="auth-google-setup">Add a Google web client ID to enable this option.</p></>}
+          </div>}
+          {!pendingChallenge && <div className="auth-divider"><span>or continue with email</span></div>}
 
           {pendingChallenge ? <form className={`auth-form auth-otp-form otp-phase-${otpPhase}`} onSubmit={submitOtp}>
             <span className="otp-eyebrow">SECURE VERIFICATION</span>
@@ -249,6 +295,10 @@ export default function AuthPage({
                 <label>{t("dateOfBirth")}<input name="dob" type="date" autoComplete="bday" max={new Date().toISOString().slice(0, 10)} required /></label>
               </div>
             </>}
+            {isSignup && categories.length > 0 && <fieldset className="auth-category-picker">
+              <legend>Who should we find schemes for? <span>Optional</span></legend>
+              <div>{categories.map((category) => <label key={category}><input type="checkbox" name="preferredCategories" value={category} /><span>{category}</span></label>)}</div>
+            </fieldset>}
             <label>{t("email")}<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label>
             <label>{t("password")}
               <span className="auth-password-wrap">

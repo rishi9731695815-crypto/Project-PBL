@@ -1,19 +1,100 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { randomUUID } from "node:crypto";
+import { createPublicKey, randomUUID } from "node:crypto";
 import OtpChallenge from "../models/OtpChallenge.js";
 import User from "../models/User.js";
 import { createOtp, deliverOtp, hashOtp, matchesOtp } from "../utils/otp.js";
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^\+[1-9]\d{7,14}$/;
+let googleKeysCache = { keys: [], expiresAt: 0 };
 const publicUser = (user) => ({
   id: String(user._id), name: user.name, phone: user.phone, dob: user.dob,
   email: user.email, photo: user.photo || "", role: user.role || "user", isAdmin: user.role === "admin" || user.isAdmin === true,
-  lastActiveAt: user.lastActiveAt || null,
+  lastActiveAt: user.lastActiveAt || null, preferredCategories: user.preferredCategories || [],
 });
 const signToken = (user) => jwt.sign({ sub: String(user._id) }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
 const sendError = (res, status, message) => res.status(status).json({ message });
+
+async function verifyGoogleCredential(idToken) {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  if (!clientId) {
+    const error = new Error("Google sign-in is not configured. Add GOOGLE_CLIENT_ID to the backend .env file.");
+    error.status = 503;
+    throw error;
+  }
+  if (typeof idToken !== "string" || idToken.length > 10_000) {
+    const error = new Error("Google did not return a valid sign-in credential.");
+    error.status = 400;
+    throw error;
+  }
+
+  const decoded = jwt.decode(idToken, { complete: true });
+  const keyId = decoded?.header?.kid;
+  if (decoded?.header?.alg !== "RS256" || !keyId) {
+    const error = new Error("Google sign-in credential is invalid.");
+    error.status = 401;
+    throw error;
+  }
+  if (Date.now() >= googleKeysCache.expiresAt || !googleKeysCache.keys.length) {
+    const response = await fetch("https://www.googleapis.com/oauth2/v3/certs", { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error("Could not verify Google's sign-in keys.");
+    const payload = await response.json();
+    const maxAge = Number(response.headers.get("cache-control")?.match(/max-age=(\d+)/i)?.[1] || 3600);
+    googleKeysCache = { keys: payload.keys || [], expiresAt: Date.now() + maxAge * 1000 };
+  }
+  let jwk = googleKeysCache.keys.find((key) => key.kid === keyId && key.kty === "RSA");
+  if (!jwk) {
+    googleKeysCache.expiresAt = 0;
+    const response = await fetch("https://www.googleapis.com/oauth2/v3/certs", { signal: AbortSignal.timeout(5000) });
+    if (!response.ok) throw new Error("Could not refresh Google's sign-in keys.");
+    const payload = await response.json();
+    googleKeysCache = { keys: payload.keys || [], expiresAt: Date.now() + 3600_000 };
+    jwk = googleKeysCache.keys.find((key) => key.kid === keyId && key.kty === "RSA");
+  }
+  if (!jwk) {
+    const error = new Error("Google sign-in credential has expired. Please try again.");
+    error.status = 401;
+    throw error;
+  }
+  return jwt.verify(idToken, createPublicKey({ key: jwk, format: "jwk" }), {
+    algorithms: ["RS256"],
+    audience: clientId,
+    issuer: ["accounts.google.com", "https://accounts.google.com"],
+  });
+}
+
+export async function signInWithGoogle(req, res) {
+  try {
+    const claims = await verifyGoogleCredential(req.body?.credential);
+    const email = String(claims.email || "").trim().toLowerCase();
+    const googleSub = String(claims.sub || "");
+    const name = String(claims.name || claims.given_name || "").trim().slice(0, 100);
+    if (!claims.email_verified || !emailPattern.test(email) || !googleSub || !name) {
+      return sendError(res, 401, "Google did not provide a verified account. Try another Google account.");
+    }
+
+    let user = await User.findOne({ $or: [{ googleSub }, { email }] });
+    if (user?.isSuspended === true) return sendError(res, 403, "This account is suspended. Contact an administrator for help.");
+    if (!user) {
+      user = await User.create({ name, email, googleSub, photo: String(claims.picture || "").slice(0, 2000), emailVerified: true, lastActiveAt: new Date() });
+    } else {
+      user.googleSub = googleSub;
+      user.emailVerified = true;
+      user.lastActiveAt = new Date();
+      if (!user.photo && claims.picture) user.photo = String(claims.picture).slice(0, 2000);
+      await user.save();
+    }
+    return res.json({ token: signToken(user), user: publicUser(user) });
+  } catch (error) {
+    if (error.code === 11000) return sendError(res, 409, "This Google account is already linked to another JanSahay account.");
+    console.error("Google sign-in failed:", error.message);
+    if (["JsonWebTokenError", "TokenExpiredError", "NotBeforeError"].includes(error.name)) {
+      return sendError(res, 401, "Google sign-in expired or could not be verified. Please try again.");
+    }
+    return sendError(res, error.status || 502, error.status ? error.message : "Could not verify your Google account. Please try again.");
+  }
+}
 
 async function createChallenge({ purpose, destination, signupData, userId }) {
   const challengeId = randomUUID();
@@ -43,6 +124,9 @@ async function createChallenge({ purpose, destination, signupData, userId }) {
 export async function requestSignupOtp(req, res) {
   try {
     const { name, phone, dob, email, password } = req.body;
+    const preferredCategories = Array.isArray(req.body.preferredCategories)
+      ? [...new Set(req.body.preferredCategories.filter((item) => typeof item === "string").map((item) => item.trim()).filter((item) => item && item.length <= 100))].slice(0, 20)
+      : [];
     const normalizedEmail = String(email || "").trim().toLowerCase();
     const normalizedPhone = String(phone || "").trim().replace(/[\s()-]/g, "");
     const normalizedName = String(name || "").trim();
@@ -56,7 +140,7 @@ export async function requestSignupOtp(req, res) {
     if (typeof password !== "string" || password.length < 8) return sendError(res, 400, "Password must contain at least 8 characters.");
     if (await User.exists({ email: normalizedEmail })) return sendError(res, 409, "An account with this email already exists.");
     const signupData = {
-      name: normalizedName, phone: normalizedPhone, dob,
+      name: normalizedName, phone: normalizedPhone, dob, preferredCategories,
       email: normalizedEmail, passwordHash: await bcrypt.hash(password, 12),
     };
     const result = await createChallenge({ purpose: "signup", destination: normalizedEmail, signupData });
@@ -202,6 +286,9 @@ export async function updateCurrentUser(req, res) {
   if (typeof req.body.name === "string") allowed.name = req.body.name.trim().slice(0, 100);
   if (typeof req.body.dob === "string") allowed.dob = req.body.dob;
   if (typeof req.body.photo === "string" && req.body.photo.length <= 2_000_000) allowed.photo = req.body.photo;
+  if (Array.isArray(req.body.preferredCategories) && req.body.preferredCategories.length <= 20 && req.body.preferredCategories.every((item) => typeof item === "string" && item.trim() && item.length <= 100)) {
+    allowed.preferredCategories = [...new Set(req.body.preferredCategories.map((item) => item.trim()))];
+  }
   const user = await User.findByIdAndUpdate(req.user._id, { $set: allowed }, { new: true, runValidators: true });
   return res.json({ user: publicUser(user) });
 }
