@@ -76,6 +76,7 @@ export async function requestLoginOtp(req, res) {
     }
     const user = await User.findOne({ email: normalizedEmail }).select("+passwordHash");
     if (!user || !(await bcrypt.compare(password, user.passwordHash))) return sendError(res, 401, "Email or password is incorrect.");
+    if (user.isSuspended === true) return sendError(res, 403, "This account is suspended. Contact an administrator for help.");
     if (!user.emailVerified) return sendError(res, 400, "Verify your email during sign-up before signing in.");
     const result = await createChallenge({
       purpose: "login",
@@ -122,6 +123,10 @@ async function verifyChallenge(req, res, purpose) {
   } else {
     user = await User.findById(challenge.userId);
     if (!user) return sendError(res, 404, "Account not found.");
+    if (user.isSuspended === true) {
+      await challenge.deleteOne();
+      return sendError(res, 403, "This account is suspended. Contact an administrator for help.");
+    }
     user.lastActiveAt = new Date();
     await user.save();
   }

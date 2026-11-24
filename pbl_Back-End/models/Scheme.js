@@ -8,6 +8,9 @@ const schemeSchema = new mongoose.Schema({
   summary: { type: String, default: "", maxlength: 5000 },
   eligibility: { type: String, default: "", maxlength: 5000 },
   benefit: { type: String, default: "", maxlength: 1000 },
+  documents: { type: [String], default: [] },
+  procedure: { type: [String], default: [] },
+  checklistNote: { type: String, default: "", maxlength: 3000 },
   link: { type: String, default: "", maxlength: 2000 },
   official: { type: String, default: "", maxlength: 2000 },
 }, { timestamps: true, strict: false });

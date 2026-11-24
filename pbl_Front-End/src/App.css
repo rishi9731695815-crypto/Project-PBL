@@ -971,6 +971,7 @@ body, button, input, select { font-family: var(--font-ui); }
   border-color: rgb(132 160 208 / 25%);
   background: #0a1328;
 }
+.site .category-select select { color: #edf4ff; background: transparent; }
 .site .select-wrap select option,
 .site .category-select select option { color: #e1eaff; background: #0a1328; }
 .site .search-field input { color: #e1eaff; }

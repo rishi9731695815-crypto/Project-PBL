@@ -8,6 +8,7 @@ export async function requireAuth(req, res, next) {
     const claims = jwt.verify(token, process.env.JWT_SECRET);
     const user = await User.findById(claims.sub);
     if (!user) return res.status(401).json({ message: "This account is no longer available." });
+    if (user.isSuspended === true) return res.status(403).json({ message: "This account is suspended. Contact an administrator for help." });
     req.user = user;
     if (!user.lastActiveAt || Date.now() - user.lastActiveAt.getTime() > 60 * 60 * 1000) {
       user.lastActiveAt = new Date();

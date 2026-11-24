@@ -12,6 +12,7 @@ const userSchema = new mongoose.Schema({
   savedSchemes: { type: [String], default: [] },
   role: { type: String, enum: ["user", "admin"], default: "user" },
   isAdmin: { type: Boolean, default: false },
+  isSuspended: { type: Boolean, default: false },
   lastActiveAt: { type: Date, default: null },
 }, { timestamps: true });
 

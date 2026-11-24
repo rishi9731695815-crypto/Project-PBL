@@ -22,11 +22,11 @@ export default function SchemeInfoModal({ scheme, onClose, t, localized }) {
       <div className="scheme-info-columns">
         <section>
           <h3>{t("documentsNeeded")}</h3>
-          <ul>{scheme.documents.map((item) => <li key={item}>{item}</li>)}</ul>
+          <ul>{(scheme.documents || []).map((item) => <li key={item}>{item}</li>)}</ul>
         </section>
         <section>
           <h3>{t("applicationSteps")}</h3>
-          <ol>{scheme.procedure.map((item) => <li key={item}>{item}</li>)}</ol>
+          <ol>{(scheme.procedure || []).map((item) => <li key={item}>{item}</li>)}</ol>
         </section>
       </div>
       <p className="scheme-info-note">{scheme.checklistNote} {t("checklistNotice")}</p>

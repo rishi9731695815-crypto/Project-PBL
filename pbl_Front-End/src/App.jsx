@@ -315,7 +315,7 @@ export default function App() {
           {adminPage && <Suspense fallback={<div style={{ minHeight: "65vh" }} aria-label="Loading admin panel" />}><AdminPanel /></Suspense>}
           </Suspense>
           {currentPage === "about" && <Suspense fallback={<div aria-label="Loading developer page" style={{ minHeight: "100vh", background: "#000" }} />}><AboutDeveloperPage onBack={() => navigateTo(location.state?.from || "home")} /></Suspense>}
-          {!authPage && !introPage && !adminPage && currentPage !== "details" && currentPage !== "about" && <footer className="site-footer">
+          {!authPage && !introPage && currentPage !== "details" && currentPage !== "about" && <footer className={adminPage ? "site-footer admin-site-footer" : "site-footer"}>
             <div className="page-width footer-grid">
               <div className="footer-intro"><button className="brand footer-brand-button" onClick={() => navigateTo("home")}><span className="brand-mark"><img src="/scheme-civic-logo.png" alt="" /></span><span className="brand-name">Jan<span>Sahay</span></span></button><p>Clearer information. A better place to start.</p><p className="footer-source-note">{t("sourceReminder")}</p></div>
               <div className="footer-column"><h2>{t("links")}</h2><button onClick={() => navigateTo("home")}>{t("home")}</button><button onClick={() => navigateTo("explore")}>{t("explore")}</button><button onClick={() => navigateTo("matcher")}>{t("match")}</button><button onClick={() => navigateTo("explore", true)}>{t("savedTitle")}</button></div>
