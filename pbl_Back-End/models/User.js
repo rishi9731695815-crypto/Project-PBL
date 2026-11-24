@@ -11,6 +11,8 @@ const userSchema = new mongoose.Schema({
   photo: { type: String, default: "" },
   savedSchemes: { type: [String], default: [] },
   role: { type: String, enum: ["user", "admin"], default: "user" },
+  isAdmin: { type: Boolean, default: false },
+  lastActiveAt: { type: Date, default: null },
 }, { timestamps: true });
 
 export default mongoose.model("User", userSchema);

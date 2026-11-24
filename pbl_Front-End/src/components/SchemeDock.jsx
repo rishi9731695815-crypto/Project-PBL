@@ -5,6 +5,7 @@ import {
   MessageCircle,
   Search,
   Sparkles,
+  ShieldCheck,
   UserRound,
 } from "lucide-react";
 
@@ -19,6 +20,8 @@ export default function SchemeDock({
   onSaved,
   onAssistant,
   onProfile,
+  isAdmin = false,
+  onAdmin,
 }) {
   const items = [
     {
@@ -59,6 +62,7 @@ export default function SchemeDock({
       onClick: onAssistant,
     },
     { separator: true },
+    ...(isAdmin ? [{ icon: <ShieldCheck />, label: "Admin", active: currentPage === "admin", onClick: onAdmin }] : []),
     {
       icon: <UserRound />,
       label: t("profile"),

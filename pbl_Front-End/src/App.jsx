@@ -9,6 +9,7 @@ import Welcome from "./pages/Welcome.jsx";
 import { schemes } from "./data/schemes.js";
 import { useAuth } from "./context/AuthContext.jsx";
 import { getAccountSavedSchemes, saveAccountSavedSchemes } from "./services/api.js";
+import { getSchemes } from "./services/api.js";
 import { translations } from "./lib/translations.js";
 import "./App.css";
 
@@ -22,6 +23,7 @@ const AuthPage = lazy(() => import("./components/AuthPage.jsx"));
 const Profile = lazy(() => import("./pages/Profile.jsx"));
 const SchemeDetails = lazy(() => import("./pages/SchemeDetails.jsx"));
 const NotFound = lazy(() => import("./pages/NotFound.jsx"));
+const AdminPanel = lazy(() => import("./admin/AdminPanel.jsx"));
 
 function pageFromPath(pathname) {
   if (pathname === "/") return "intro";
@@ -33,6 +35,7 @@ function pageFromPath(pathname) {
   if (pathname === "/saved") return "saved";
   if (pathname === "/profile") return "profile";
   if (pathname === "/about") return "about";
+  if (pathname.startsWith("/admin")) return "admin";
   if (/^\/schemes\/[^/]+$/.test(pathname)) return "details";
   return "notfound";
 }
@@ -53,6 +56,7 @@ export default function App() {
   const location = useLocation();
   const reduceMotion = useReducedMotion();
   const [saved, setSaved] = useState([]);
+  const [catalogue, setCatalogue] = useState(schemes);
   const [currentPage, setCurrentPage] = useState(() => pageFromPath(window.location.pathname));
   const [language, setLanguage] = useState(() => {
     try {
@@ -76,12 +80,16 @@ export default function App() {
   }, [location.pathname, reduceMotion]);
 
   useEffect(() => {
-    const protectedPages = ["matcher", "explore", "saved", "profile", "details"];
+    const protectedPages = ["matcher", "explore", "saved", "profile", "details", "admin"];
     if (user || !protectedPages.includes(currentPage)) return;
     setPendingAction({ kind: "page", id: currentPage, savedView: currentPage === "saved" });
     setCurrentPage("login");
     navigate("/login", { replace: true });
   }, [currentPage, navigate, user]);
+
+  useEffect(() => {
+    if (currentPage === "admin" && user && user.role !== "admin" && user.isAdmin !== true) navigate("/home", { replace: true });
+  }, [currentPage, user, navigate]);
 
   useEffect(() => {
     let active = true;
@@ -92,6 +100,8 @@ export default function App() {
       .catch((error) => { if (active) { setSaved([]); console.error("Could not load this account's saved schemes:", error.message); } });
     return () => { active = false; };
   }, [user?.id]);
+
+  useEffect(() => { getSchemes().then(setCatalogue); }, []);
 
   const t = (key) => translations[language]?.[key] ?? translations.en[key] ?? key;
   const labels = {
@@ -266,10 +276,11 @@ export default function App() {
   const backFromDetails = () => navigateTo(previousPage === "details" ? "explore" : previousPage);
 
   const introPage = currentPage === "intro";
+  const adminPage = currentPage === "admin" && (user?.role === "admin" || user?.isAdmin === true);
   return <div className={authPage ? "site auth-mode" : currentPage === "about" ? "site about-mode" : introPage ? "site intro-mode" : "site"}>
-    {!introPage && !authPage && currentPage !== "about" && <div className="dot-grid-background" aria-hidden="true"><Suspense fallback={null}><DotGrid baseColor="#17417d" activeColor="#60a5fa" shape="square" dotSize={2} gap={30} proximity={145} strength={0.65} bounce={0.55} tension={0.3} returnDuration={0.8} shockRadius={300} shockStrength={3} swell={0.55} stretch={0.3} glow={0.78} fade={0.1} intro opacity={0.24} mouseInteraction clickShock /></Suspense></div>}
+    {!introPage && !authPage && currentPage !== "about" && !adminPage && <div className="dot-grid-background" aria-hidden="true"><Suspense fallback={null}><DotGrid baseColor="#17417d" activeColor="#60a5fa" shape="square" dotSize={2} gap={30} proximity={145} strength={0.65} bounce={0.55} tension={0.3} returnDuration={0.8} shockRadius={300} shockStrength={3} swell={0.55} stretch={0.3} glow={0.78} fade={0.1} intro opacity={0.24} mouseInteraction clickShock /></Suspense></div>}
 
-    {!authPage && !introPage && currentPage !== "about" && <header className="topbar">
+    {!authPage && !introPage && currentPage !== "about" && !adminPage && <header className="topbar">
       <button className="brand" onClick={() => navigateTo("home")} aria-label={t("home")}><span className="brand-mark"><img src="/scheme-civic-logo.png" alt="" /></span><span className="brand-name">Jan<span>Sahay</span></span></button>
       <button className="mobile-menu-button" onClick={() => setMenuOpen((open) => !open)} aria-label={t("menu")}>{menuOpen ? <X /> : <Menu />}</button>
       <nav className={menuOpen ? "main-nav open" : "main-nav"}>
@@ -278,6 +289,7 @@ export default function App() {
         <button className={activePage === "saved" ? "nav-save active" : "nav-save"} onClick={() => navigateTo("explore", true)}><Bookmark size={15} /> {t("saved")} <span>{saved.length}</span></button>
         <label className="language-switch"><Languages size={16} aria-hidden="true" /><span className="sr-only">{t("language")}</span><select value={language} onChange={(event) => changeLanguage(event.target.value)} aria-label={t("language")}><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select></label>
         {user ? <>
+          {(user.role === "admin" || user.isAdmin === true) && <button className="account-link" onClick={() => navigateTo("admin")}>Admin</button>}
           <button className={activePage === "profile" ? "active account-link" : "account-link"} onClick={() => navigateTo("profile")}><UserRound size={16} /> {t("profile")}</button>
           <button className="account-link" onClick={() => { logout(); navigateTo("intro"); }}><LogOut size={16} /> {t("signout")}</button>
         </> : <>
@@ -293,16 +305,17 @@ export default function App() {
           <Suspense fallback={<div style={{ minHeight: "65vh" }} aria-label="Loading page" />}>
           {currentPage === "intro" && <Welcome t={t} onNavigate={navigateTo} />}
           {currentPage === "home" && <Home t={t} navigateTo={navigateTo} openAssistant={() => openModal("assistant")} />}
-          {currentPage === "matcher" && <Matcher catalogue={schemes} t={t} localized={localized} onDetails={openModal} />}
-          {currentPage === "explore" && <Schemes schemes={schemes} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} />}
-          {currentPage === "saved" && <SavedSchemes schemes={schemes} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} onBrowseAll={() => navigateTo("explore")} />}
+          {currentPage === "matcher" && <Matcher catalogue={catalogue} t={t} localized={localized} onDetails={openModal} />}
+          {currentPage === "explore" && <Schemes schemes={catalogue} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} />}
+          {currentPage === "saved" && <SavedSchemes schemes={catalogue} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} onBrowseAll={() => navigateTo("explore")} />}
           {authPage && <AuthPage mode={currentPage === "register" ? "signup" : "login"} t={t} error={authError} challenge={authChallenge} required={Boolean(pendingAction)} language={language} onLanguageChange={changeLanguage} onSubmit={currentPage === "register" ? submitSignup : submitLogin} onVerifyOTP={currentPage === "register" ? verifySignupCode : verifyLoginCode} onOtpVerified={() => { setAuthChallenge(null); continueAfterAuth(currentPage === "register" ? "profile" : "home"); }} onClearError={() => setAuthError("")} onResendOTP={resendAuthCode} onCancelOTP={cancelOtp} onNavigate={navigateTo} onHome={() => navigateTo("intro")} onGoogleSignIn={handleGoogleSignIn} />}
           {currentPage === "profile" && user && <Profile user={user} savedCount={saved.length} language={language} onLanguageChange={changeLanguage} onUpdateProfile={updateProfile} t={t} />}
           {currentPage === "details" && <SchemeDetails schemeId={selectedSchemeId} t={t} localized={localized} onBack={backFromDetails} />}
           {currentPage === "notfound" && <NotFound />}
+          {adminPage && <Suspense fallback={<div style={{ minHeight: "65vh" }} aria-label="Loading admin panel" />}><AdminPanel /></Suspense>}
           </Suspense>
           {currentPage === "about" && <Suspense fallback={<div aria-label="Loading developer page" style={{ minHeight: "100vh", background: "#000" }} />}><AboutDeveloperPage onBack={() => navigateTo(location.state?.from || "home")} /></Suspense>}
-          {!authPage && !introPage && currentPage !== "details" && currentPage !== "about" && <footer className="site-footer">
+          {!authPage && !introPage && !adminPage && currentPage !== "details" && currentPage !== "about" && <footer className="site-footer">
             <div className="page-width footer-grid">
               <div className="footer-intro"><button className="brand footer-brand-button" onClick={() => navigateTo("home")}><span className="brand-mark"><img src="/scheme-civic-logo.png" alt="" /></span><span className="brand-name">Jan<span>Sahay</span></span></button><p>Clearer information. A better place to start.</p><p className="footer-source-note">{t("sourceReminder")}</p></div>
               <div className="footer-column"><h2>{t("links")}</h2><button onClick={() => navigateTo("home")}>{t("home")}</button><button onClick={() => navigateTo("explore")}>{t("explore")}</button><button onClick={() => navigateTo("matcher")}>{t("match")}</button><button onClick={() => navigateTo("explore", true)}>{t("savedTitle")}</button></div>
@@ -321,6 +334,6 @@ export default function App() {
 
     {modal === "assistant" && <SchemeAssistant onClose={() => setModal(null)} allSchemes={schemes} t={t} />}
     {modal?.type === "scheme-info" && <SchemeInfoModal scheme={modal.scheme} onClose={() => setModal(null)} t={t} localized={localized} />}
-    {!authPage && !introPage && currentPage !== "about" && <SchemeDock savedCount={saved.length} currentPage={activePage} isAssistantOpen={modal === "assistant"} t={t} onHome={() => navigateTo("home")} onExplore={() => navigateTo("explore")} onFindMatch={() => navigateTo("matcher")} onSaved={() => navigateTo("explore", true)} onAssistant={() => openModal("assistant")} onProfile={() => navigateTo("profile")} />}
+    {!authPage && !introPage && currentPage !== "about" && <SchemeDock savedCount={saved.length} currentPage={activePage} isAssistantOpen={modal === "assistant"} isAdmin={user?.role === "admin" || user?.isAdmin === true} onAdmin={() => navigateTo("admin")} t={t} onHome={() => navigateTo("home")} onExplore={() => navigateTo("explore")} onFindMatch={() => navigateTo("matcher")} onSaved={() => navigateTo("explore", true)} onAssistant={() => openModal("assistant")} onProfile={() => navigateTo("profile")} />}
   </div>;
 }

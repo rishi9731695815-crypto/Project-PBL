@@ -6,7 +6,7 @@ const starterSchemes = sampleCatalogue.map((scheme) => ({
   description: scheme.summary,
   link: scheme.official,
 }));
-export async function getSchemes() { try { const { data } = await client.get("/schemes"); return Array.isArray(data) ? data : data.schemes || []; } catch { return JSON.parse(localStorage.getItem("jansahay-schemes") || "null") || starterSchemes; } }
+export async function getSchemes() { try { const { data } = await client.get("/schemes"); const items = Array.isArray(data) ? data : data.schemes || []; if (items.length) return items; return JSON.parse(localStorage.getItem("jansahay-schemes") || "null") ?? starterSchemes; } catch { return JSON.parse(localStorage.getItem("jansahay-schemes") || "null") || starterSchemes; } }
 export async function getScheme(id) { const all = await getSchemes(); return all.find((s) => String(s.id ?? s._id) === String(id)) || starterSchemes.find((s) => String(s.id) === String(id)); }
 export async function saveSchemes(items) { localStorage.setItem("jansahay-schemes", JSON.stringify(items)); try { await client.put("/schemes", { schemes: items }); } catch { /* Local mode is supported when the API is offline. */ } return items; }
 export async function getUsers() { try { const { data } = await client.get("/users"); return Array.isArray(data) ? data : data.users || []; } catch { return JSON.parse(localStorage.getItem("jansahay-users") || "[]").map(({ password, ...user }) => user); } }

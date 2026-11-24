@@ -11,7 +11,7 @@ export default function Matcher({ catalogue, t, localized, onDetails }) {
     if (!showMatches) return [];
     return catalogue.map((scheme) => ({
       scheme,
-      score: Number(!answers.need || scheme.need.includes(answers.need)) + Number(!answers.audience || scheme.audience.includes(answers.audience)),
+      score: Number(!answers.need || (scheme.need || []).includes(answers.need)) + Number(!answers.audience || (scheme.audience || []).includes(answers.audience)),
     })).filter((result) => result.score > 0).sort((a, b) => b.score - a.score).slice(0, 3).map((result) => result.scheme);
   }, [answers, catalogue, showMatches]);
 

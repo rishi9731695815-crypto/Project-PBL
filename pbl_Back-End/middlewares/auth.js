@@ -9,8 +9,17 @@ export async function requireAuth(req, res, next) {
     const user = await User.findById(claims.sub);
     if (!user) return res.status(401).json({ message: "This account is no longer available." });
     req.user = user;
+    if (!user.lastActiveAt || Date.now() - user.lastActiveAt.getTime() > 60 * 60 * 1000) {
+      user.lastActiveAt = new Date();
+      await user.save();
+    }
     next();
   } catch {
     return res.status(401).json({ message: "Your session has expired. Sign in again." });
   }
+}
+
+export function requireAdmin(req, res, next) {
+  if (req.user?.role !== "admin" && req.user?.isAdmin !== true) return res.status(403).json({ message: "Administrator access is required." });
+  next();
 }

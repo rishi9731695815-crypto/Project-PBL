@@ -9,7 +9,8 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const phonePattern = /^\+[1-9]\d{7,14}$/;
 const publicUser = (user) => ({
   id: String(user._id), name: user.name, phone: user.phone, dob: user.dob,
-  email: user.email, photo: user.photo || "", role: user.role || "user",
+  email: user.email, photo: user.photo || "", role: user.role || "user", isAdmin: user.role === "admin" || user.isAdmin === true,
+  lastActiveAt: user.lastActiveAt || null,
 });
 const signToken = (user) => jwt.sign({ sub: String(user._id) }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
 const sendError = (res, status, message) => res.status(status).json({ message });
@@ -121,6 +122,8 @@ async function verifyChallenge(req, res, purpose) {
   } else {
     user = await User.findById(challenge.userId);
     if (!user) return sendError(res, 404, "Account not found.");
+    user.lastActiveAt = new Date();
+    await user.save();
   }
   await challenge.deleteOne();
   return res.json({ token: signToken(user), user: publicUser(user) });
