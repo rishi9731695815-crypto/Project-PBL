@@ -285,6 +285,11 @@ export async function updateCurrentUser(req, res) {
   const allowed = {};
   if (typeof req.body.name === "string") allowed.name = req.body.name.trim().slice(0, 100);
   if (typeof req.body.dob === "string") allowed.dob = req.body.dob;
+  if (typeof req.body.phone === "string") {
+    const phone = req.body.phone.trim();
+    if (phone && !phonePattern.test(phone)) return sendError(res, 400, "Enter a valid phone number with country code, such as +919876543210.");
+    allowed.phone = phone;
+  }
   if (typeof req.body.photo === "string" && req.body.photo.length <= 2_000_000) allowed.photo = req.body.photo;
   if (Array.isArray(req.body.preferredCategories) && req.body.preferredCategories.length <= 20 && req.body.preferredCategories.every((item) => typeof item === "string" && item.trim() && item.length <= 100)) {
     allowed.preferredCategories = [...new Set(req.body.preferredCategories.map((item) => item.trim()))];

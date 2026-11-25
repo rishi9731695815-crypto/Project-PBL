@@ -23,6 +23,7 @@ function DashboardCard({ children, className = "" }) {
 export default function Home({ t, navigateTo, openAssistant, user, onDetails }) {
   const [dashboard, setDashboard] = useState(null);
   const [dashboardError, setDashboardError] = useState("");
+  const preferenceKey = (user?.preferredCategories || []).slice().sort().join("|");
 
   useEffect(() => {
     if (!user) { setDashboard(null); return; }
@@ -30,7 +31,7 @@ export default function Home({ t, navigateTo, openAssistant, user, onDetails }) 
     getUserDashboard().then((data) => { if (active) { setDashboard(data); setDashboardError(""); } })
       .catch((error) => { if (active) setDashboardError(error.response?.data?.message || "Could not load the dashboard data."); });
     return () => { active = false; };
-  }, [user?.id]);
+  }, [user?.id, preferenceKey]);
 
   return <>
     <HomeHero t={t} navigateTo={navigateTo} openAssistant={openAssistant} />

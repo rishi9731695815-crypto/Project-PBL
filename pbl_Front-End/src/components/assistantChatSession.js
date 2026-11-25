@@ -1,8 +1,12 @@
-const STORAGE_KEY = "jansahay-assistant-chat-session";
+const STORAGE_PREFIX = "jansahay-assistant-chat-session:";
 
-export function readAssistantChat(fallbackText, personalizedGreeting = fallbackText) {
+function storageKey(userId) {
+  return `${STORAGE_PREFIX}${userId || "guest"}`;
+}
+
+export function readAssistantChat(userId, fallbackText, personalizedGreeting = fallbackText) {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) || "null");
+    const saved = JSON.parse(sessionStorage.getItem(storageKey(userId)) || "null");
     const valid = Array.isArray(saved) && saved.every((message) =>
       ["assistant", "user"].includes(message?.role) && typeof message.text === "string"
     );
@@ -19,9 +23,9 @@ export function readAssistantChat(fallbackText, personalizedGreeting = fallbackT
   return [{ role: "assistant", text: fallbackText }];
 }
 
-export function saveAssistantChat(messages) {
+export function saveAssistantChat(userId, messages) {
   try {
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+    sessionStorage.setItem(storageKey(userId), JSON.stringify(messages));
   } catch {
     // The visible conversation still works for this page session.
   }

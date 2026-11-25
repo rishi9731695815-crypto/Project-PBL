@@ -1,13 +1,5 @@
-import { useMemo, useState } from "react";
-import { BookmarkCheck, CalendarDays, ImagePlus, Languages, Mail, Phone, ShieldCheck, UserRound } from "lucide-react";
-
-function formatDate(value, language) {
-  if (!value) return "—";
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(year, month - 1, day);
-  const locale = language === "hi" ? "hi-IN" : language === "kn" ? "kn-IN" : "en-IN";
-  return new Intl.DateTimeFormat(locale, { day: "numeric", month: "long", year: "numeric" }).format(date);
-}
+import { useState } from "react";
+import { BookmarkCheck, ImagePlus, Languages, Mail, Phone, ShieldCheck, UserRound, Save } from "lucide-react";
 
 async function preparePhoto(file) {
   if (!file.type.startsWith("image/")) throw new Error("Choose an image file.");
@@ -25,15 +17,13 @@ async function preparePhoto(file) {
   return canvas.toDataURL("image/jpeg", 0.82);
 }
 
-export default function Profile({ user, savedCount, language, onLanguageChange, onUpdateProfile, t }) {
+export default function Profile({ user, categories = [], savedCount, language, onLanguageChange, onUpdateProfile, t }) {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState("");
-  const details = useMemo(() => [
-    { label: t("fullName"), value: user.name || "—", Icon: UserRound },
-    { label: t("dateOfBirth"), value: formatDate(user.dob, language), Icon: CalendarDays },
-    { label: t("email"), value: user.email || "—", Icon: Mail },
-    { label: t("phoneNumber"), value: user.phone || "—", Icon: Phone },
-  ], [user, language, t]);
+  const [saving, setSaving] = useState(false);
+  const [saveMessage, setSaveMessage] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [preferredCategories, setPreferredCategories] = useState(user.preferredCategories || []);
   const initials = (user.name || "?").trim().split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
 
   async function uploadPhoto(event) {
@@ -44,11 +34,27 @@ export default function Profile({ user, savedCount, language, onLanguageChange, 
     setPhotoError("");
     try {
       const photo = await preparePhoto(file);
-      onUpdateProfile({ photo });
+      await onUpdateProfile({ photo });
     } catch (error) {
       setPhotoError(error.message || t("profilePhotoError"));
     } finally {
       setPhotoBusy(false);
+    }
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    setSaving(true);
+    setSaveError("");
+    setSaveMessage("");
+    try {
+      await onUpdateProfile({ name: values.get("name"), phone: String(values.get("phone") || "").replace(/[\s()-]/g, ""), dob: values.get("dob"), preferredCategories });
+      setSaveMessage("Your profile has been updated.");
+    } catch (error) {
+      setSaveError(error.message || "Could not update your profile.");
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -75,24 +81,25 @@ export default function Profile({ user, savedCount, language, onLanguageChange, 
       <div className="profile-saved-count"><BookmarkCheck size={19} aria-hidden="true" /><strong>{savedCount}</strong><span>{t("savedCount")}</span></div>
     </div>
 
-    <div className="profile-sections">
+    <form className="profile-sections profile-edit-form" onSubmit={saveProfile}>
       <section className="profile-info-card" aria-labelledby="profile-personal-heading">
         <div className="profile-info-card__heading"><UserRound size={18} aria-hidden="true" /><h2 id="profile-personal-heading">{t("profilePersonalDetails")}</h2></div>
-        <dl className="profile-detail-list">
-          {details.slice(0, 2).map(({ label, value, Icon }) => <div className="profile-detail" key={label}><dt><Icon size={16} aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}
-        </dl>
+        <label className="profile-edit-field">{t("fullName")}<input name="name" defaultValue={user.name || ""} maxLength={100} required /></label>
+        <label className="profile-edit-field">{t("dateOfBirth")}<input name="dob" type="date" defaultValue={user.dob || ""} /></label>
       </section>
       <section className="profile-info-card" aria-labelledby="profile-contact-heading">
         <div className="profile-info-card__heading"><Phone size={18} aria-hidden="true" /><h2 id="profile-contact-heading">{t("profileContactDetails")}</h2></div>
-        <dl className="profile-detail-list">
-          {details.slice(2).map(({ label, value, Icon }) => <div className="profile-detail" key={label}><dt><Icon size={16} aria-hidden="true" />{label}</dt><dd>{value}</dd></div>)}
-        </dl>
+        <label className="profile-edit-field profile-email-field"><span><Mail size={15} aria-hidden="true" />{t("email")}</span><input value={user.email || ""} readOnly aria-readonly="true" /><small>Email address is linked to your account and cannot be changed here.</small></label>
+        <label className="profile-edit-field">{t("phoneNumber")}<input name="phone" type="tel" defaultValue={user.phone || ""} placeholder="+91 98765 43210" /></label>
       </section>
       <section className="profile-info-card profile-preferences" aria-labelledby="profile-preferences-heading">
         <div className="profile-info-card__heading"><Languages size={18} aria-hidden="true" /><h2 id="profile-preferences-heading">{t("profilePreferences")}</h2></div>
+        <p className="profile-category-hint">Choose the people and support areas that fit you. We use them to personalize recommendations.</p>
+        <div className="google-preferences-options profile-category-options">{categories.map((category) => <label key={category}><input type="checkbox" checked={preferredCategories.includes(category)} onChange={(event) => setPreferredCategories((items) => event.target.checked ? [...items, category] : items.filter((item) => item !== category))} />{category}</label>)}</div>
         <label className="profile-language">{t("profileLanguage")}<select value={language} onChange={(event) => onLanguageChange(event.target.value)}><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select></label>
       </section>
-    </div>
+      <div className="profile-edit-actions"><div aria-live="polite">{saveError && <p className="profile-save-error" role="alert">{saveError}</p>}{saveMessage && <p className="profile-save-success">{saveMessage}</p>}</div><button className="primary-button" type="submit" disabled={saving}>{saving ? "Saving…" : <><Save size={16} />Save changes</>}</button></div>
+    </form>
     <p className="profile-private-note"><ShieldCheck size={16} aria-hidden="true" />{t("profilePasswordNote")}</p>
   </section>;
 }

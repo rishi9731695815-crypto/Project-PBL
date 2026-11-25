@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BarChart3, BookOpen, ChevronLeft, ChevronRight, LayoutDashboard, LoaderCircle, Plus, Settings, Users, Pencil, Trash2, Search, TrendingUp } from "lucide-react";
-import { getSchemes, getTrendingSchemes, getUsers, saveSchemes, updateUser } from "../services/api.js";
+import { BarChart3, BookOpen, ChevronLeft, ChevronRight, LayoutDashboard, LoaderCircle, Plus, Settings, Users, Pencil, Trash2, Search, TrendingUp, MessageSquareText, Star } from "lucide-react";
+import { getFeedbackAnalytics, getSchemes, getTrendingSchemes, getUsers, replyToFeedback, saveSchemes, updateUser } from "../services/api.js";
 import { schemeCategories } from "../data/schemes.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import DotGrid from "../components/DotGrid.jsx";
 import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import "./admin.css";
 
-const emptyScheme = { name: "", category: "", description: "", eligibility: "", benefit: "", link: "", documents: "", procedure: "", checklistNote: "", need: [], audience: [] };
+const emptyScheme = { name: "", category: "", description: "", eligibility: "", benefit: "", link: "", documents: "", procedure: "", checklistNote: "", updateMessage: "", need: [], audience: [] };
 const supportOptions = ["Education", "Healthcare", "Housing", "Income support", "Start or grow a business", "Banking"];
 const audienceOptions = ["Student", "Farmer", "Worker", "Family", "Business owner"];
-const nav = [ ["dashboard", "Dashboard", LayoutDashboard], ["schemes", "Schemes", BookOpen], ["users", "Users", Users], ["analytics", "Analytics", BarChart3], ["settings", "Settings", Settings] ];
+const nav = [ ["dashboard", "Dashboard", LayoutDashboard], ["schemes", "Schemes", BookOpen], ["users", "Users", Users], ["analytics", "Analytics", BarChart3], ["feedback", "Feedback", MessageSquareText], ["settings", "Settings", Settings] ];
 
 const chartTooltipStyle = { background: "#0b1730", border: "1px solid #30466e", borderRadius: 9, color: "#eaf1ff", fontSize: 12 };
 const toLines = value => Array.isArray(value) ? value.join("\n") : value || "";
@@ -31,6 +31,9 @@ export default function AdminPanel() {
   const [schemes, setSchemes] = useState([]);
   const [users, setUsers] = useState([]);
   const [trendingSchemes, setTrendingSchemes] = useState({ topSchemes: [], chartData: [] });
+  const [feedbackReport, setFeedbackReport] = useState(null);
+  const [feedbackReplyDrafts, setFeedbackReplyDrafts] = useState({});
+  const [replyingFeedbackId, setReplyingFeedbackId] = useState(null);
   const [userQuery, setUserQuery] = useState("");
   const [userActionId, setUserActionId] = useState(null);
   const [query, setQuery] = useState("");
@@ -45,6 +48,13 @@ export default function AdminPanel() {
     catch (e) { setError(e.message || "Could not load admin data."); }
   }
   useEffect(() => { refresh(); }, []);
+  useEffect(() => {
+    if (page !== "feedback") return;
+    let active = true;
+    getFeedbackAnalytics().then((data) => { if (active) { setFeedbackReport(data); setError(""); } })
+      .catch((e) => { if (active) setError(e.response?.data?.message || "Could not load feedback responses."); });
+    return () => { active = false; };
+  }, [page]);
   useEffect(() => { localStorage.setItem("jansahay-admin-sidebar-collapsed", String(sidebarCollapsed)); }, [sidebarCollapsed]);
   function go(next) { setPage(next); history.pushState({}, "", next === "dashboard" ? "/admin" : `/admin/${next}`); }
   useEffect(() => { const pop = () => setPage(location.pathname.split("/")[2] || "dashboard"); addEventListener("popstate", pop); return () => removeEventListener("popstate", pop); }, []);
@@ -62,18 +72,20 @@ export default function AdminPanel() {
     return { day: date.toLocaleDateString(undefined, { weekday: "short" }), active: users.filter(u => { const active = u.lastActiveAt && new Date(u.lastActiveAt); return active && active >= date && active < nextDate; }).length };
   });
 
-  function openForm(item = null) { setEditing(item?.id ?? item?._id ?? null); setForm(item ? { ...emptyScheme, ...item, need: Array.isArray(item.need) ? item.need : [], audience: Array.isArray(item.audience) ? item.audience : [], documents: toLines(item.documents), procedure: toLines(item.procedure), description: item.description || item.summary || "", link: item.link || item.official || "" } : { ...emptyScheme, need: [], audience: [] }); }
+  function openForm(item = null) { setEditing(item?.id ?? item?._id ?? null); setForm(item ? { ...emptyScheme, ...item, updateMessage: "", need: Array.isArray(item.need) ? item.need : [], audience: Array.isArray(item.audience) ? item.audience : [], documents: toLines(item.documents), procedure: toLines(item.procedure), description: item.description || item.summary || "", link: item.link || item.official || "" } : { ...emptyScheme, need: [], audience: [] }); }
   function toggleTag(field, value) { setForm(current => { const selected = current[field] || []; return { ...current, [field]: selected.includes(value) ? selected.filter(item => item !== value) : [...selected, value] }; }); }
   async function submit(e) {
     e.preventDefault();
     if (savingSchemeRef.current) return;
-    const item = { ...form, id: editing || crypto.randomUUID(), summary: form.description, official: form.link, documents: toLines(form.documents).split(/\r?\n/).map(line => line.trim()).filter(Boolean), procedure: toLines(form.procedure).split(/\r?\n/).map(line => line.trim()).filter(Boolean) };
+    if (editing && form.updateMessage.trim().length < 2) { setError("Describe what changed so users know what was updated."); return; }
+    const { updateMessage, ...schemeFields } = form;
+    const item = { ...schemeFields, id: editing || crypto.randomUUID(), summary: form.description, official: form.link, documents: toLines(form.documents).split(/\r?\n/).map(line => line.trim()).filter(Boolean), procedure: toLines(form.procedure).split(/\r?\n/).map(line => line.trim()).filter(Boolean) };
     const next = editing ? schemes.map(s => String(s.id ?? s._id) === String(editing) ? item : s) : [item, ...schemes];
     savingSchemeRef.current = true;
     setSavingScheme(true);
     setError("");
     try {
-      const saved = await saveSchemes(next);
+      const saved = await saveSchemes(next, editing ? { schemeId: editing, message: updateMessage.trim() } : undefined);
       setSchemes(saved);
       setEditing(null);
       setForm({ ...emptyScheme, need: [], audience: [] });
@@ -107,6 +119,19 @@ export default function AdminPanel() {
     finally { setUserActionId(null); }
   }
 
+  async function sendFeedbackReply(item) {
+    const message = (feedbackReplyDrafts[item.id] || "").trim();
+    if (message.length < 2 || replyingFeedbackId) return;
+    setReplyingFeedbackId(item.id);
+    setError("");
+    try {
+      const reply = await replyToFeedback(item.id, message);
+      setFeedbackReport((report) => ({ ...report, feedback: report.feedback.map((entry) => entry.id === item.id ? { ...entry, reply } : entry) }));
+      setFeedbackReplyDrafts((drafts) => ({ ...drafts, [item.id]: "" }));
+    } catch (e) { setError(e.response?.data?.message || "Could not send the feedback reply."); }
+    finally { setReplyingFeedbackId(null); }
+  }
+
   return <div className={`admin-shell${sidebarCollapsed ? " admin-shell-collapsed" : ""}`}><div className="admin-animated-bg" aria-hidden="true"><DotGrid baseColor="#4e7ecb" activeColor="#a2c8ff" shape="circle" dotSize={3} gap={27} proximity={165} strength={0.65} bounce={0.55} tension={0.3} returnDuration={0.8} shockRadius={300} shockStrength={3} swell={0.55} stretch={0.3} glow={0.85} fade={0.08} intro opacity={0.78} mouseInteraction clickShock /></div>
     <aside className="admin-sidebar"><div className="admin-sidebar-header"><a href="/admin" className="admin-brand" onClick={e => { e.preventDefault(); go("dashboard"); }}><span className="admin-brand-icon"><img src="/scheme-civic-logo.png" alt="" /></span><span>JanSahay<small>ADMIN CONSOLE</small></span></a><button className="admin-sidebar-toggle" type="button" onClick={() => setSidebarCollapsed(value => !value)} aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"} title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}>{sidebarCollapsed ? <ChevronRight size={19}/> : <ChevronLeft size={19}/>}</button></div><div className="admin-nav-label">WORKSPACE</div>{nav.map(([id, label, Icon]) => <button key={id} className={page === id || (id === "schemes" && page === "scheme-form") ? "selected" : ""} onClick={() => go(id)} title={label} aria-label={label}><Icon size={18}/><span className="admin-nav-text">{label}</span>{id === "users" && <span className="admin-nav-count">{users.length}</span>}</button>)}</aside>
     <main className="admin-main"><header className="admin-top"><div><span>ADMINISTRATION / {page.toUpperCase()}</span><h1>{page === "dashboard" ? "Overview" : page === "scheme-form" ? (editing ? "Edit scheme" : "Add scheme") : page[0].toUpperCase() + page.slice(1)}</h1></div><div className="admin-user"><span>{user?.name?.slice(0, 1)?.toUpperCase() || "A"}</span><div>{user?.name || "Administrator"}<small>Administrator</small></div></div></header>
@@ -118,6 +143,7 @@ export default function AdminPanel() {
           <label className="admin-form-wide">Documents to prepare <small className="admin-field-help">Enter one document per line.</small><textarea rows={4} name="documents" value={form.documents} onChange={e => setForm({ ...form, documents: e.target.value })} placeholder="Identity proof, bank account details, other required documents"/></label>
           <label className="admin-form-wide">How to apply <small className="admin-field-help">Enter one step per line, in order.</small><textarea rows={4} name="procedure" value={form.procedure} onChange={e => setForm({ ...form, procedure: e.target.value })} placeholder="Check eligibility, submit the official application, track its status"/></label>
           <label className="admin-form-wide">Additional note <small className="admin-field-help">Optional note shown beneath the detail sections.</small><textarea rows={3} name="checklistNote" value={form.checklistNote} onChange={e => setForm({ ...form, checklistNote: e.target.value })} placeholder="Requirements can vary by state or applicant type."/></label>
+          {editing && <label className="admin-form-wide">What was updated? <small className="admin-field-help">This message will be sent to every user’s inbox with the scheme name and update time.</small><textarea rows={3} name="updateMessage" value={form.updateMessage} onChange={e => setForm({ ...form, updateMessage: e.target.value })} placeholder="For example: Updated eligibility details and added the latest application steps." required minLength={2} maxLength={1000}/></label>}
           <div className="admin-form-actions"><button className={`admin-primary${savingScheme ? " is-loading" : ""}`} type="submit" disabled={savingScheme}>{savingScheme && <LoaderCircle size={15} className="admin-loading-spinner"/>}{savingScheme ? (editing ? "Saving changes…" : "Creating scheme…") : editing ? "Save changes" : "Create scheme"}</button><button type="button" onClick={() => go("schemes")} disabled={savingScheme}>Cancel</button>{editingScheme && <button className="admin-delete-scheme" type="button" onClick={() => remove(editingScheme)} disabled={savingScheme}>Delete scheme</button>}</div></form></section>}
       {page === "users" && <section className="admin-panel">
         <div className="admin-panel-heading"><div><h2>Registered users</h2><p>{users.length} total accounts</p></div><Users/></div>
@@ -139,6 +165,11 @@ export default function AdminPanel() {
         })}
         {!filteredUsers.length && <p className="admin-note">{users.length ? "No users match your search." : "User records are available when the admin API is connected."}</p>}
       </section>}
+      {page === "feedback" && <>
+        <section className="admin-metrics admin-feedback-metrics"><article><span>Responses</span><strong>{feedbackReport?.total ?? "—"}</strong><small>Feedback submissions</small></article><article><span>Average overall rating</span><strong>{feedbackReport?.total ? `${feedbackReport.averageOverall} / 5` : "—"}</strong><small>Across all responses</small></article></section>
+        <section className="admin-chart-grid admin-feedback-charts"><article className="admin-panel"><div className="admin-panel-heading"><div><h2>Average score by question</h2><p>MCQ ratings · 1 (Very poor) to 5 (Excellent)</p></div><BarChart3/></div>{feedbackReport?.total ? <div className="admin-chart admin-chart-tall"><ResponsiveContainer width="100%" height="100%"><BarChart data={feedbackReport.questionAverages} layout="vertical" margin={{ top: 4, right: 24, left: 3, bottom: 4 }}><CartesianGrid stroke="#243653" strokeDasharray="3 3" horizontal={false}/><XAxis type="number" domain={[0, 5]} tick={{ fill: "#9aaccb", fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis type="category" dataKey="label" width={205} tick={{ fill: "#b5c4e0", fontSize: 10 }} axisLine={false} tickLine={false}/><Tooltip contentStyle={chartTooltipStyle} formatter={(value) => [`${value} / 5`, "Average"]}/><Bar dataKey="average" name="Average rating" fill="#63a3ff" radius={[0, 6, 6, 0]}/></BarChart></ResponsiveContainer></div> : <p className="admin-note">Question averages will appear after the first response.</p>}</article><article className="admin-panel"><div className="admin-panel-heading"><div><h2>Overall rating distribution</h2><p>Number of responses for each star rating</p></div><Star/></div>{feedbackReport?.total ? <div className="admin-chart"><ResponsiveContainer width="100%" height="100%"><BarChart data={feedbackReport.ratings} margin={{ top: 12, right: 12, left: -20, bottom: 0 }}><CartesianGrid stroke="#243653" strokeDasharray="3 3" vertical={false}/><XAxis dataKey="rating" tickFormatter={(value) => `${value} ★`} tick={{ fill: "#b5c4e0", fontSize: 11 }} axisLine={false} tickLine={false}/><YAxis allowDecimals={false} tick={{ fill: "#9aaccb", fontSize: 11 }} axisLine={false} tickLine={false}/><Tooltip contentStyle={chartTooltipStyle} labelFormatter={(value) => `${value} star${value === 1 ? "" : "s"}`}/><Bar dataKey="count" name="Responses" fill="#ffc45c" radius={[6, 6, 0, 0]}/></BarChart></ResponsiveContainer></div> : <p className="admin-note">Overall ratings will appear after the first response.</p>}</article></section>
+        <section className="admin-panel admin-feedback-list"><div className="admin-panel-heading"><div><h2>Submitted feedback</h2><p>{feedbackReport?.total || 0} responses · showing the latest 300</p></div><MessageSquareText/></div>{feedbackReport?.feedback?.length ? feedbackReport.feedback.map((item) => <article className="admin-feedback-entry" key={item.id}><header><div><b>{item.userName || "Guest"}</b><small>{item.userEmail || "Anonymous response"} · {new Date(item.createdAt).toLocaleString()}</small></div><span><Star size={14} fill="currentColor"/> {item.overallRating}/5</span></header><p>{item.comment}</p><details><summary>View rating answers</summary><dl>{item.answers.map((answer) => <div key={answer.questionId}><dt>{feedbackReport.questionAverages.find((question) => question.id === answer.questionId)?.label || answer.questionId}</dt><dd>{answer.answer} ({answer.score}/5)</dd></div>)}</dl></details>{item.reply?.message ? <div className="admin-feedback-reply"><b>Admin reply · {new Date(item.reply.repliedAt).toLocaleString()}</b><p>{item.reply.message}</p>{item.userId ? <small>The signed-in user was notified in their inbox.</small> : <small>This guest response has no account inbox.</small>}</div> : <div className="admin-feedback-reply-form"><label htmlFor={`feedback-reply-${item.id}`}>Reply to this feedback</label><textarea id={`feedback-reply-${item.id}`} rows={3} maxLength={1500} value={feedbackReplyDrafts[item.id] || ""} onChange={(event) => setFeedbackReplyDrafts((drafts) => ({ ...drafts, [item.id]: event.target.value }))} placeholder="Write a helpful reply…"/><button className="admin-primary" type="button" disabled={replyingFeedbackId === item.id || (feedbackReplyDrafts[item.id] || "").trim().length < 2} onClick={() => sendFeedbackReply(item)}>{replyingFeedbackId === item.id ? "Sending reply…" : "Send reply"}</button></div>}</article>) : <p className="admin-note">No feedback has been submitted yet.</p>}</section>
+      </>}
       {page === "settings" && <section className="admin-panel"><h2>Admin settings</h2><p className="admin-note">Admin access is granted to accounts marked as admin. Your current account has {user?.role === "admin" || user?.isAdmin === true ? "admin access" : "standard access"}.</p><div className="admin-setting-row"><span>Signed in as</span><b>{user?.email}</b></div><div className="admin-setting-row"><span>Access level</span><b>Administrator</b></div></section>}
     </main>
   </div>;

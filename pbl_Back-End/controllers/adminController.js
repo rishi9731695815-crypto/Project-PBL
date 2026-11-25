@@ -111,6 +111,20 @@ export async function replaceSchemes(req, res) {
     const id = String(item.id || item._id || randomUUID());
     cleaned.push({ ...item, id, name: item.name.trim(), category: item.category.trim() });
   }
+  const updateNotice = req.body?.updateNotice;
+  let updatedScheme = null;
+  let updateMessage = "";
+  if (updateNotice !== undefined) {
+    const schemeId = String(updateNotice?.schemeId || "");
+    updateMessage = typeof updateNotice?.message === "string" ? updateNotice.message.trim() : "";
+    if (!schemeId || updateMessage.length < 2 || updateMessage.length > 1000) {
+      return res.status(400).json({ message: "An update note between 2 and 1,000 characters is required." });
+    }
+    updatedScheme = cleaned.find((item) => item.id === schemeId);
+    if (!updatedScheme || !(await Scheme.exists({ id: schemeId }))) {
+      return res.status(400).json({ message: "Update notices can only be sent when editing an existing scheme." });
+    }
+  }
   if (cleaned.length) {
     const now = new Date();
     const operations = cleaned.map((item) => {
@@ -125,6 +139,11 @@ export async function replaceSchemes(req, res) {
     await Scheme.deleteMany({ id: { $nin: cleaned.map((item) => item.id) } });
   } else {
     await Scheme.deleteMany({});
+  }
+  if (updatedScheme) {
+    const createdAt = new Date();
+    const inboxMessage = { type: "scheme-update", title: `${updatedScheme.name} was updated`, message: updateMessage, sourceId: updatedScheme.id, createdAt, readAt: null };
+    await User.updateMany({}, { $push: { inbox: { $each: [inboxMessage], $slice: -100 } } });
   }
   return res.json({ schemes: cleaned });
 }

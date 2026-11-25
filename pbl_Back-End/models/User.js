@@ -12,6 +12,17 @@ const userSchema = new mongoose.Schema({
   photo: { type: String, default: "" },
   savedSchemes: { type: [String], default: [] },
   preferredCategories: { type: [String], default: [] },
+  inbox: {
+    type: [{
+      type: { type: String, enum: ["feedback-reply", "scheme-update"], required: true },
+      title: { type: String, required: true, trim: true, maxlength: 180 },
+      message: { type: String, required: true, trim: true, maxlength: 2000 },
+      sourceId: { type: String, default: "", maxlength: 120 },
+      readAt: { type: Date, default: null },
+      createdAt: { type: Date, default: Date.now },
+    }],
+    default: [],
+  },
   role: { type: String, enum: ["user", "admin"], default: "user" },
   isAdmin: { type: Boolean, default: false },
   isSuspended: { type: Boolean, default: false },

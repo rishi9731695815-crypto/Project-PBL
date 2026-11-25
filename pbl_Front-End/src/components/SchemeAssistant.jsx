@@ -13,11 +13,11 @@ function assistantErrorMessage(error) {
 
 export default function SchemeAssistant({ onClose, t, user }) {
   const greeting = user?.name ? `Hi ${user.name}! What can I do for you?` : "Hi! What can I do for you?";
-  const [messages, setMessages] = useState(() => readAssistantChat(greeting, greeting));
+  const [messages, setMessages] = useState(() => readAssistantChat(user?.id, greeting, greeting));
   const [question, setQuestion] = useState("");
   const [loading, setLoading] = useState(false);
   const conversationRef = useRef(null);
-  useEffect(() => { saveAssistantChat(messages); }, [messages]);
+  useEffect(() => { saveAssistantChat(user?.id, messages); }, [user?.id, messages]);
   useEffect(() => {
     const conversation = conversationRef.current;
     if (conversation) conversation.scrollTo({ top: conversation.scrollHeight, behavior: "smooth" });

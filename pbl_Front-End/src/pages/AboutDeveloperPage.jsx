@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, MessageSquareText } from "lucide-react";
 import ReflectiveCard from "../components/ReflectiveCard.jsx";
 import SlideCommit from "../components/SlideCommit.jsx";
 import rishiPortrait from "../assets/rishi-profile-etch.jpg";
@@ -17,7 +17,7 @@ const team = [
 ];
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
-export default function AboutDeveloperPage({ onBack }) {
+export default function AboutDeveloperPage({ onBack, onFeedback }) {
   const [isLit, setIsLit] = useState(false);
   const [pull, setPull] = useState(0);
   const drag = useRef(null);
@@ -177,6 +177,7 @@ export default function AboutDeveloperPage({ onBack }) {
   }
 
   return <section className="developer-about" data-lit={isLit} aria-label="About the JanSahay developers">
+    <button className="developer-about__feedback" type="button" onClick={onFeedback}><MessageSquareText size={16}/> Share feedback</button>
     <div className="developer-about__ambient" aria-hidden="true" />
     <canvas className="developer-about__dust" ref={dustCanvasRef} aria-hidden="true" />
     <div className="developer-about__lamp-stage">

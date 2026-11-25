@@ -1424,6 +1424,31 @@ body, button, input, select { font-family: var(--font-ui); }
 .profile-photo-upload:focus-within { outline:2px solid #8cb8ff; outline-offset:2px; }
 .profile-photo-error { margin:8px 0 0; color:#ffb4b4; font-size:.78rem; }
 @media(max-width:400px) { .profile-overview__identity { align-items:flex-start; } .profile-photo-upload { max-width:100%; } }
+.profile-edit-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.topbar-brand-group{display:flex;align-items:center;gap:13px;min-width:0}
+.profile-edit-form .profile-info-card { display:grid; align-content:start; gap:14px; }
+.profile-edit-field { display:grid; gap:7px; color:#aebfda; font-size:.82rem; font-weight:600; }
+.profile-edit-field input { width:100%; min-width:0; padding:11px 12px; border:1px solid rgb(121 153 211 / 25%); border-radius:8px; color:#edf3ff; background:#09152a; font:inherit; font-weight:450; }
+.profile-edit-field input:focus { outline:2px solid #5590f2; outline-offset:1px; }
+.profile-edit-field input[readonly] { color:#a9b7cf; background:rgba(5,13,29,.5); cursor:not-allowed; }
+.profile-email-field > span { display:flex; align-items:center; gap:7px; }
+.profile-edit-field small,.profile-category-hint { color:#8fa2c1; font-size:.77rem; font-weight:400; line-height:1.5; }
+.profile-category-hint { margin:-5px 0 0; }
+.profile-preferences { grid-column:1 / -1; }
+.profile-category-options { margin:0 0 4px; }
+.profile-edit-actions { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.profile-edit-actions .primary-button,.google-preferences-actions .primary-button { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
+.profile-save-error,.profile-save-success { margin:0; font-size:.85rem; }
+.profile-save-error { color:#ffaaaa; }
+.profile-save-success { color:#8fe2b4; }
+.google-preferences-modal { width:min(540px,calc(100% - 28px)); max-height:min(82vh,700px); overflow:auto; padding:28px; border:1px solid rgb(121 153 211 / 25%); border-radius:16px; color:#edf3ff; background:#0b162b; box-shadow:0 24px 80px rgb(0 0 0 / 45%); }
+.google-preferences-modal h2 { margin:0; font-size:1.35rem; }
+.google-preferences-modal > p { margin:9px 0 19px; color:#a4b5d0; line-height:1.5; }
+.google-preferences-options { display:flex; flex-wrap:wrap; gap:9px; }
+.google-preferences-options label { display:inline-flex; align-items:center; gap:8px; padding:9px 12px; border:1px solid rgb(121 153 211 / 24%); border-radius:999px; color:#cbd8ee; background:rgba(19,38,71,.58); font-size:.86rem; cursor:pointer; }
+.google-preferences-options input { accent-color:#4789f5; }
+.google-preferences-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:22px; }
+@media(max-width:620px) { .profile-edit-form { grid-template-columns:1fr; } .profile-preferences,.profile-edit-actions { grid-column:auto; } .profile-edit-actions { align-items:flex-end; flex-direction:column-reverse; } .google-preferences-modal { padding:22px 18px; } }
 /* Dark blue kicker on the guided search panel. */
 
 /* Use the supplied civic emblem without a separate colored tile behind it. */

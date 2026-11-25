@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Bookmark, Languages, LogOut, Menu, UserRound, X } from "lucide-react";
 import SchemeDock from "./components/SchemeDock.jsx";
 import SchemeAssistant from "./components/SchemeAssistant.jsx";
+import InboxMenu from "./components/InboxMenu.jsx";
 import SchemeInfoModal from "./components/SchemeInfoModal.jsx";
 import Welcome from "./pages/Welcome.jsx";
 import { schemes } from "./data/schemes.js";
@@ -23,6 +24,7 @@ const Profile = lazy(() => import("./pages/Profile.jsx"));
 const SchemeDetails = lazy(() => import("./pages/SchemeDetails.jsx"));
 const NotFound = lazy(() => import("./pages/NotFound.jsx"));
 const AdminPanel = lazy(() => import("./admin/AdminPanel.jsx"));
+const FeedbackPage = lazy(() => import("./pages/FeedbackPage.jsx"));
 
 function pageFromPath(pathname) {
   if (pathname === "/") return "intro";
@@ -34,6 +36,7 @@ function pageFromPath(pathname) {
   if (pathname === "/saved") return "saved";
   if (pathname === "/profile") return "profile";
   if (pathname === "/about") return "about";
+  if (pathname === "/feedback") return "feedback";
   if (pathname.startsWith("/admin")) return "admin";
   if (/^\/schemes\/[^/]+$/.test(pathname)) return "details";
   return "notfound";
@@ -68,6 +71,8 @@ export default function App() {
   const [modal, setModal] = useState(null);
   const [pendingAction, setPendingAction] = useState(null);
   const [selectedSchemeId, setSelectedSchemeId] = useState(null);
+  const [googleCategories, setGoogleCategories] = useState([]);
+  const [googlePreferencesError, setGooglePreferencesError] = useState("");
   const [previousPage, setPreviousPage] = useState("explore");
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -120,29 +125,13 @@ export default function App() {
     try { localStorage.setItem("jansahay-language", value); } catch { /* Language still changes for this session. */ }
   }
 
-  function continueAfterAuth(defaultPage) {
-    const action = pendingAction;
+  function continueAfterAuth() {
     setPendingAction(null);
     setMenuOpen(false);
     setAuthError("");
-    if (action?.kind === "modal") {
-      setCurrentPage("home");
-      setModal(action.value);
-      navigate("/home", { replace: true });
-      return;
-    }
-    if (action?.kind === "scheme-info") {
-      const returnPage = action.from || "explore";
-      setCurrentPage(returnPage);
-      setModal({ type: "scheme-info", scheme: action.scheme });
-      navigate(pathForPage(returnPage, selectedSchemeId), { replace: true });
-      return;
-    }
-    const destination = action?.kind === "page" ? action : { id: defaultPage, savedView: false };
-    const nextPage = destination.savedView ? "saved" : destination.id;
-    setCurrentPage(nextPage);
+    setCurrentPage("home");
     setModal(null);
-    navigate(pathForPage(nextPage, selectedSchemeId), { replace: true });
+    navigate("/home", { replace: true });
   }
 
   function navigateTo(id, savedView = false) {
@@ -229,13 +218,28 @@ export default function App() {
     }
     setAuthError("");
     try {
-      await signInWithGoogle(credential);
+      const signedInUser = await signInWithGoogle(credential);
       setAuthChallenge(null);
-      continueAfterAuth("home");
+      continueAfterAuth();
+      if (!signedInUser.preferredCategories?.length) {
+        setGoogleCategories([]);
+        setGooglePreferencesError("");
+        setModal({ type: "google-preferences" });
+      }
       return true;
     } catch (error) {
       setAuthError(error.message || "Could not sign in with Google.");
       return false;
+    }
+  }
+
+  async function saveGooglePreferences() {
+    setGooglePreferencesError("");
+    try {
+      await updateProfile({ preferredCategories: googleCategories });
+      setModal(null);
+    } catch (error) {
+      setGooglePreferencesError(error.message || "Could not save your preferences.");
     }
   }
 
@@ -287,6 +291,7 @@ export default function App() {
     catch (error) { setSaved(previous); console.error("Could not save this scheme to your account:", error.message); }
   }
 
+  const availableCategories = [...new Set([...schemes.flatMap((scheme) => [...(scheme.audience || []), scheme.category]), ...catalogue.flatMap((scheme) => [...(scheme.audience || []), scheme.category])].filter(Boolean))].sort();
   const authPage = currentPage === "login" || currentPage === "register";
   const activePage = currentPage === "saved" ? "saved" : currentPage;
   const backFromDetails = () => navigateTo(previousPage === "details" ? "explore" : previousPage);
@@ -297,7 +302,7 @@ export default function App() {
     {!introPage && !authPage && currentPage !== "about" && !adminPage && <div className="dot-grid-background" aria-hidden="true"><Suspense fallback={null}><DotGrid baseColor="#17417d" activeColor="#60a5fa" shape="square" dotSize={2} gap={30} proximity={145} strength={0.65} bounce={0.55} tension={0.3} returnDuration={0.8} shockRadius={300} shockStrength={3} swell={0.55} stretch={0.3} glow={0.78} fade={0.1} intro opacity={0.24} mouseInteraction clickShock /></Suspense></div>}
 
     {!authPage && !introPage && currentPage !== "about" && !adminPage && <header className="topbar">
-      <button className="brand" onClick={() => navigateTo("home")} aria-label={t("home")}><span className="brand-mark"><img src="/scheme-civic-logo.png" alt="" /></span><span className="brand-name">Jan<span>Sahay</span></span></button>
+      <div className="topbar-brand-group"><button className="brand" onClick={() => navigateTo("home")} aria-label={t("home")}><span className="brand-mark"><img src="/scheme-civic-logo.png" alt="" /></span><span className="brand-name">Jan<span>Sahay</span></span></button>{user && <InboxMenu user={user}/>}</div>
       <button className="mobile-menu-button" onClick={() => setMenuOpen((open) => !open)} aria-label={t("menu")}>{menuOpen ? <X /> : <Menu />}</button>
       <nav className={menuOpen ? "main-nav open" : "main-nav"}>
         <button className={activePage === "explore" ? "active" : ""} onClick={() => navigateTo("explore")}>{t("explore")}</button>
@@ -324,18 +329,19 @@ export default function App() {
           {currentPage === "matcher" && <Matcher catalogue={catalogue} t={t} localized={localized} onDetails={openModal} />}
           {currentPage === "explore" && <Schemes schemes={catalogue} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} />}
           {currentPage === "saved" && <SavedSchemes schemes={catalogue} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} onBrowseAll={() => navigateTo("explore")} />}
-          {authPage && <AuthPage mode={currentPage === "register" ? "signup" : "login"} t={t} categories={[...new Set([...schemes.flatMap((scheme) => scheme.audience || []), ...catalogue.flatMap((scheme) => scheme.audience || [])].filter(Boolean))].sort()} error={authError} challenge={authChallenge} required={Boolean(pendingAction)} language={language} onLanguageChange={changeLanguage} onSubmit={currentPage === "register" ? submitSignup : submitLogin} onVerifyOTP={currentPage === "register" ? verifySignupCode : verifyLoginCode} onOtpVerified={() => { setAuthChallenge(null); continueAfterAuth("home"); }} onClearError={() => setAuthError("")} onResendOTP={resendAuthCode} onCancelOTP={cancelOtp} onNavigate={navigateTo} onHome={() => navigateTo("intro")} onGoogleSignIn={handleGoogleSignIn} />}
-          {currentPage === "profile" && user && <Profile user={user} savedCount={saved.length} language={language} onLanguageChange={changeLanguage} onUpdateProfile={updateProfile} t={t} />}
+          {authPage && <AuthPage mode={currentPage === "register" ? "signup" : "login"} t={t} categories={availableCategories} error={authError} challenge={authChallenge} required={Boolean(pendingAction)} language={language} onLanguageChange={changeLanguage} onSubmit={currentPage === "register" ? submitSignup : submitLogin} onVerifyOTP={currentPage === "register" ? verifySignupCode : verifyLoginCode} onOtpVerified={() => { setAuthChallenge(null); continueAfterAuth(); }} onClearError={() => setAuthError("")} onResendOTP={resendAuthCode} onCancelOTP={cancelOtp} onNavigate={navigateTo} onHome={() => navigateTo("intro")} onGoogleSignIn={handleGoogleSignIn} />}
+          {currentPage === "profile" && user && <Profile user={user} categories={availableCategories} savedCount={saved.length} language={language} onLanguageChange={changeLanguage} onUpdateProfile={updateProfile} t={t} />}
           {currentPage === "details" && <SchemeDetails schemeId={selectedSchemeId} t={t} localized={localized} onBack={backFromDetails} />}
           {currentPage === "notfound" && <NotFound />}
+          {currentPage === "feedback" && <FeedbackPage onBack={() => navigateTo("home")} onAbout={() => navigateTo("about")} />}
           {adminPage && <Suspense fallback={<div style={{ minHeight: "65vh" }} aria-label="Loading admin panel" />}><AdminPanel /></Suspense>}
           </Suspense>
-          {currentPage === "about" && <Suspense fallback={<div aria-label="Loading developer page" style={{ minHeight: "100vh", background: "#000" }} />}><AboutDeveloperPage onBack={() => navigateTo(location.state?.from || "home")} /></Suspense>}
+          {currentPage === "about" && <Suspense fallback={<div aria-label="Loading developer page" style={{ minHeight: "100vh", background: "#000" }} />}><AboutDeveloperPage onBack={() => navigateTo(location.state?.from || "home")} onFeedback={() => navigateTo("feedback")} /></Suspense>}
           {!authPage && !introPage && currentPage !== "details" && currentPage !== "about" && <footer className={adminPage ? "site-footer admin-site-footer" : "site-footer"}>
             <div className="page-width footer-grid">
               <div className="footer-intro"><button className="brand footer-brand-button" onClick={() => navigateTo("home")}><span className="brand-mark"><img src="/scheme-civic-logo.png" alt="" /></span><span className="brand-name">Jan<span>Sahay</span></span></button><p>Clearer information. A better place to start.</p><p className="footer-source-note">{t("sourceReminder")}</p></div>
               <div className="footer-column"><h2>{t("links")}</h2><button onClick={() => navigateTo("home")}>{t("home")}</button><button onClick={() => navigateTo("explore")}>{t("explore")}</button><button onClick={() => navigateTo("matcher")}>{t("match")}</button><button onClick={() => navigateTo("explore", true)}>{t("savedTitle")}</button></div>
-              <div className="footer-column"><h2>{t("about")}</h2><button onClick={() => navigateTo("about")}>{t("aboutDeveloper")}</button><p>{t("aboutProject")}</p></div>
+              <div className="footer-column"><h2>{t("about")}</h2><button onClick={() => navigateTo("about")}>{t("aboutDeveloper")}</button><button onClick={() => navigateTo("feedback")}>Feedback</button><p>{t("aboutProject")}</p></div>
               <div className="footer-column footer-social-column"><h2>{t("shareJan")}</h2><p>{t("sharePrompt")}</p><div className="footer-socials">
                 <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(window.location.href)}`} target="_blank" rel="noreferrer" aria-label="Share JanSahay on Facebook" title="Share on Facebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.4 21v-8.2h2.8l.4-3.2h-3.2v-2c0-.9.3-1.5 1.6-1.5h1.7V3.2c-.3 0-1.3-.2-2.5-.2-2.5 0-4.2 1.5-4.2 4.3v2.4H7.2v3.2H10V21h3.4Z" /></svg></a>
                 <a href={`https://twitter.com/intent/tweet?url=${encodeURIComponent(window.location.href)}&text=${encodeURIComponent("Explore JanSahay, a guide to government schemes.")}`} target="_blank" rel="noreferrer" aria-label="Share JanSahay on X" title="Share on X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 3H22l-6.8 7.8L23.2 21h-6.3L12 14.8 6.6 21H3.5l7.3-8.4L3 3h6.5l4.5 5.9L18.9 3Zm-1.1 16h1.7L8.5 4.9H6.7L17.8 19Z" /></svg></a>
@@ -349,6 +355,7 @@ export default function App() {
     </main>
 
     {modal === "assistant" && <SchemeAssistant onClose={() => setModal(null)} allSchemes={schemes} user={user} t={t} />}
+    {modal?.type === "google-preferences" && <div className="modal-backdrop" onMouseDown={() => setModal(null)}><section className="google-preferences-modal" role="dialog" aria-modal="true" aria-labelledby="google-preferences-title" onMouseDown={(event) => event.stopPropagation()}><h2 id="google-preferences-title">What kind of schemes should we recommend?</h2><p>Choose any that fit you. You can change these later in your profile.</p><div className="google-preferences-options">{availableCategories.map((category) => <label key={category}><input type="checkbox" checked={googleCategories.includes(category)} onChange={(event) => { setGooglePreferencesError(""); setGoogleCategories((items) => event.target.checked ? [...items, category] : items.filter((item) => item !== category)); }} />{category}</label>)}</div>{googlePreferencesError && <p className="profile-save-error" role="alert">{googlePreferencesError}</p>}<div className="google-preferences-actions"><button type="button" className="secondary-button" onClick={() => setModal(null)}>Skip for now</button><button type="button" className="primary-button" onClick={saveGooglePreferences}>Save preferences</button></div></section></div>}
     {modal?.type === "scheme-info" && <SchemeInfoModal scheme={modal.scheme} onClose={() => setModal(null)} t={t} localized={localized} />}
     {!authPage && !introPage && currentPage !== "about" && <SchemeDock savedCount={saved.length} currentPage={activePage} isAssistantOpen={modal === "assistant"} isAdmin={user?.role === "admin" || user?.isAdmin === true} onAdmin={() => navigateTo("admin")} t={t} onHome={() => navigateTo("home")} onExplore={() => navigateTo("explore")} onFindMatch={() => navigateTo("matcher")} onSaved={() => navigateTo("explore", true)} onAssistant={() => openModal("assistant")} onProfile={() => navigateTo("profile")} />}
   </div>;

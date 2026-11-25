@@ -1,0 +1,24 @@
+.inbox-menu{position:relative;z-index:20;display:flex;align-items:center}
+.inbox-trigger{position:relative;display:grid;width:40px;height:40px;place-items:center;border:1px solid #284064;border-radius:11px;color:#b9d1f8;background:rgba(12,27,51,.86);cursor:pointer;transition:background .18s,border-color .18s,color .18s}
+.inbox-trigger:hover,.inbox-trigger[aria-expanded=true]{border-color:#5e91e7;color:#f0f6ff;background:#142b50}
+.inbox-trigger>span{position:absolute;top:-6px;right:-6px;display:grid;min-width:19px;height:19px;place-items:center;padding:0 4px;border:2px solid #080f1d;border-radius:20px;color:#fff;background:#e65372;font-size:10px;font-weight:750;line-height:1}
+.inbox-popover{position:absolute;top:calc(100% + 12px);right:0;display:flex;width:min(390px,calc(100vw - 24px));max-height:min(72vh,620px);flex-direction:column;overflow:hidden;border:1px solid #2b4166;border-radius:15px;color:#e8f1ff;background:#0b162b;box-shadow:0 18px 55px #0009;animation:inbox-enter .16s ease-out}
+@keyframes inbox-enter{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+.inbox-popover>header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 17px;border-bottom:1px solid #1e304f;background:linear-gradient(115deg,#102349,#0b162b)}
+.inbox-popover>header h2{margin:0;color:#f1f6ff;font-size:16px}
+.inbox-popover>header p{margin:4px 0 0;color:#8fa5ca;font-size:11px}
+.inbox-popover>header button{display:grid;width:32px;height:32px;place-items:center;border:1px solid #293e60;border-radius:8px;color:#a8bbda;background:#10203a;cursor:pointer}
+.inbox-mark-all{display:inline-flex;align-self:flex-end;align-items:center;gap:6px;margin:9px 13px 5px;padding:6px 8px;border:0;color:#9fc3ff;background:transparent;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}
+.inbox-message-list{display:grid;gap:8px;overflow:auto;padding:8px 12px 13px}
+.inbox-message{position:relative;display:grid;justify-items:start;gap:6px;padding:12px 13px;border:1px solid #203553;border-radius:10px;color:#dce7fa;background:#101f39;text-align:left;cursor:pointer;transition:border-color .18s,background .18s}
+.inbox-message:hover{border-color:#4775bb;background:#142747}
+.inbox-message.is-unread:before{position:absolute;top:13px;right:13px;width:7px;height:7px;border-radius:50%;background:#6da9ff;content:"";box-shadow:0 0 9px #5b9bff}
+.inbox-message-type{font-size:9px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+.inbox-message-type.is-scheme{color:#8bc8d2}.inbox-message-type.is-reply{color:#b69cff}
+.inbox-message strong{padding-right:10px;color:#edf4ff;font-size:12px}
+.inbox-message-date{color:#8298ba;font-size:10px}
+.inbox-message-copy{color:#b4c4dd;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.inbox-message.is-read{background:rgba(10,22,42,.65)}
+.inbox-empty,.inbox-error{margin:0;padding:18px 12px;color:#93a6c6;font-size:12px;line-height:1.5;text-align:center}
+.inbox-error{color:#ffb6bf}
+@media(max-width:620px){.inbox-popover{right:-42px;width:min(360px,calc(100vw - 18px))}}
