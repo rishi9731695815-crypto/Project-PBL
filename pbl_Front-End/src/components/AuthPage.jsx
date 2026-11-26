@@ -13,6 +13,8 @@ const AuthBackdrop = memo(function AuthBackdrop({ fixed = false }) {
 });
 
 const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
+const initializedGoogleClients = new Set();
+let activeGoogleSignInCallback = null;
 
 export default function AuthPage({
   mode,
@@ -46,10 +48,11 @@ export default function AuthPage({
   const authCardRef = useRef(null);
   const otpRefs = useRef([]);
   const googleButtonRef = useRef(null);
-  const googleCallbackRef = useRef(onGoogleSignIn);
   const sendLock = useRef(false);
 
-  useEffect(() => { googleCallbackRef.current = onGoogleSignIn; }, [onGoogleSignIn]);
+  useEffect(() => {
+    activeGoogleSignInCallback = onGoogleSignIn;
+  }, [onGoogleSignIn]);
 
   useEffect(() => {
     authCardRef.current?.scrollTo({ top: 0 });
@@ -67,16 +70,19 @@ export default function AuthPage({
         timer = window.setTimeout(renderGoogleButton, 100);
         return;
       }
-      googleIdentity.initialize({
-        client_id: googleClientId,
-        callback: (response) => {
-          if (!response?.credential) return;
-          const result = googleCallbackRef.current?.(response.credential);
-          Promise.resolve(result).finally(() => {});
-        },
-        auto_select: false,
-        cancel_on_tap_outside: true,
-      });
+      if (!initializedGoogleClients.has(googleClientId)) {
+        googleIdentity.initialize({
+          client_id: googleClientId,
+          callback: (response) => {
+            if (!response?.credential) return;
+            Promise.resolve(activeGoogleSignInCallback?.(response.credential)).catch(() => {});
+          },
+          auto_select: false,
+          cancel_on_tap_outside: true,
+        });
+        initializedGoogleClients.add(googleClientId);
+      }
+      googleButtonRef.current.replaceChildren();
       const width = Math.max(220, Math.min(440, Math.floor(googleButtonRef.current.getBoundingClientRect().width)));
       googleIdentity.renderButton(googleButtonRef.current, {
         type: "standard",
@@ -291,7 +297,7 @@ export default function AuthPage({
             {isSignup && <>
               <label>{t("fullName")}<input name="name" type="text" autoComplete="name" placeholder={t("namePlaceholder")} required /></label>
               <div className="auth-field-row">
-                <label>{t("phoneNumber")}<input name="phone" type="tel" autoComplete="tel" inputMode="tel" pattern="[+0-9() -]{7,20}" title={t("phoneHint")} placeholder={t("phonePlaceholder")} defaultValue="+91 " required /></label>
+                <label>{t("phoneNumber")}<input name="phone" type="tel" autoComplete="tel" inputMode="tel" pattern="[+]?[0-9\s\x2d\x28\x29]{7,20}" title={t("phoneHint")} placeholder={t("phonePlaceholder")} defaultValue="+91 " required /></label>
                 <label>{t("dateOfBirth")}<input name="dob" type="date" autoComplete="bday" max={new Date().toISOString().slice(0, 10)} required /></label>
               </div>
             </>}

@@ -29,10 +29,20 @@ export async function deliverOtp({ destination, code, purpose }) {
     secure: SMTP_SECURE === "true",
     auth: { user: SMTP_USER, pass: SMTP_PASS },
   });
-  await transporter.sendMail({
-    from: SMTP_FROM,
+  const configuredFrom = (SMTP_FROM.match(/<([^>]+)>/)?.[1] || SMTP_FROM).trim().toLowerCase();
+  const authenticatedFrom = SMTP_USER.trim();
+  const isGmail = /(^|\.)gmail\.com$/i.test(SMTP_HOST.trim());
+  const from = isGmail && configuredFrom !== authenticatedFrom.toLowerCase()
+    ? `JanSahay <${authenticatedFrom}>`
+    : SMTP_FROM;
+  if (from !== SMTP_FROM) console.warn("SMTP_FROM differs from SMTP_USER; using the authenticated Gmail account as the OTP sender.");
+  const result = await transporter.sendMail({
+    from,
     to: destination,
     subject,
     text: `Your JanSahay verification code is ${code}. It expires in 10 minutes.`,
   });
+  const accepted = result.accepted?.some((address) => String(address).toLowerCase() === destination.toLowerCase());
+  if (!accepted) throw new Error("The SMTP provider did not accept the OTP recipient.");
+  console.info("OTP email accepted by SMTP provider.", { purpose, messageId: result.messageId });
 }

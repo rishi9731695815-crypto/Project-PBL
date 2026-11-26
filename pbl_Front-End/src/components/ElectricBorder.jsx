@@ -405,6 +405,8 @@ const ElectricBorder = ({
   interactive = true,
   cursorRadius = 90,
   theme = 'dark',
+  pixelRatio = 1.5,
+  frameRate = 30,
   className = '',
   style
 }) => {
@@ -432,14 +434,14 @@ const ElectricBorder = ({
     intro,
     interactive,
     cursorRadius: Math.max(1, cursorRadius),
-    light: theme === 'light'
+    light: theme === 'light',
+    pixelRatio: clamp(pixelRatio, 0.75, 2),
+    frameRate: clamp(frameRate, 10, 60)
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
-  useEffect(() => {
-    wakeRef.current?.();
-  });
+  useEffect(() => { wakeRef.current?.(); }, [active, color, glowColor, speed, chaos, spread, thickness, strands, glow, intensity, arcs, flicker, borderRadius, offset, interactive, cursorRadius, theme, intro, pixelRatio, frameRate]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -476,6 +478,7 @@ const ElectricBorder = ({
     let time = Math.random() * 100;
     let raf = 0;
     let last = 0;
+    let lastFrame = 0;
     let visible = true;
     let pageVisible = document.visibilityState !== 'hidden';
     let lost = false;
@@ -487,7 +490,7 @@ const ElectricBorder = ({
       const height = Math.max(1, container.offsetHeight);
       const canvasWidth = width + MARGIN * 2;
       const canvasHeight = height + MARGIN * 2;
-      const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(PIXEL_BUDGET / (canvasWidth * canvasHeight)));
+      const ratio = Math.min(window.devicePixelRatio || 1, s.pixelRatio, Math.sqrt(PIXEL_BUDGET / (canvasWidth * canvasHeight)));
       const pixelWidth = Math.max(1, Math.round(canvasWidth * ratio));
       const pixelHeight = Math.max(1, Math.round(canvasHeight * ratio));
       if (canvas.width !== pixelWidth || canvas.height !== pixelHeight) {
@@ -582,6 +585,11 @@ const ElectricBorder = ({
 
     const frame = now => {
       raf = 0;
+      if (now - lastFrame < 1000 / settingsRef.current.frameRate) {
+        raf = requestAnimationFrame(frame);
+        return;
+      }
+      lastFrame = now;
       if (resizePending) {
         resizePending = false;
         applyResize();

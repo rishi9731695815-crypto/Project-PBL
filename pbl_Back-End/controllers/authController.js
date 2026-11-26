@@ -16,6 +16,30 @@ const publicUser = (user) => ({
 const signToken = (user) => jwt.sign({ sub: String(user._id) }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || "7d" });
 const sendError = (res, status, message) => res.status(status).json({ message });
 
+function otpDeliveryFailure(error) {
+  const code = String(error.code || "").toUpperCase();
+  const responseCode = Number(error.responseCode || error.statusCode || 0);
+  if (error.message?.includes("not configured")) {
+    return { status: 503, message: "Email delivery is not configured. Check SMTP_HOST, SMTP_USER, SMTP_PASS, and SMTP_FROM in the backend .env file." };
+  }
+  if (responseCode === 550 || code === "EENVELOPE") {
+    return { status: 422, message: "The mail provider rejected this recipient address. Check its spelling and make sure the mailbox exists." };
+  }
+  if (code === "EAUTH" || responseCode === 535) {
+    return { status: 503, message: "The mail provider rejected the SMTP login. Check SMTP_USER and SMTP_PASS in the backend .env file." };
+  }
+  if (["ECONNECTION", "ECONNREFUSED", "ETIMEDOUT", "ENOTFOUND", "EDNS", "ESOCKET"].includes(code)) {
+    return { status: 503, message: "The backend could not connect to the mail provider. Check SMTP_HOST, SMTP_PORT, and network access." };
+  }
+  return { status: 502, message: "Could not send a verification code. Check the backend mail log for the SMTP error." };
+}
+
+function sendOtpFailure(res, error, operation) {
+  console.error(`${operation} failed:`, { code: error.code, responseCode: error.responseCode, command: error.command, message: error.message });
+  const failure = otpDeliveryFailure(error);
+  return sendError(res, failure.status, failure.message);
+}
+
 async function verifyGoogleCredential(idToken) {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   if (!clientId) {
@@ -146,8 +170,7 @@ export async function requestSignupOtp(req, res) {
     const result = await createChallenge({ purpose: "signup", destination: normalizedEmail, signupData });
     return res.status(202).json({ message: "Verification code sent.", ...result });
   } catch (error) {
-    console.error("Signup OTP request failed:", error.message);
-    return sendError(res, error.message.includes("not configured") ? 503 : 502, error.message.includes("not configured") ? error.message : "Could not send a verification code. Check the delivery settings and try again.");
+    return sendOtpFailure(res, error, "Signup OTP request");
   }
 }
 
@@ -169,8 +192,7 @@ export async function requestLoginOtp(req, res) {
     });
     return res.status(202).json({ message: "Verification code sent.", ...result });
   } catch (error) {
-    console.error("Login OTP request failed:", error.message);
-    return sendError(res, error.message.includes("not configured") ? 503 : 502, error.message.includes("not configured") ? error.message : "Could not send a verification code. Check the delivery settings and try again.");
+    return sendOtpFailure(res, error, "Login OTP request");
   }
 }
 
@@ -259,8 +281,7 @@ export async function resendOtp(req, res) {
       }
       await deliverOtp({ destination: challenge.destination, code, purpose: challenge.purpose });
     } catch (error) {
-      console.error("OTP resend failed:", error.message);
-      return sendError(res, error.message.includes("not configured") ? 503 : 502, error.message.includes("not configured") ? error.message : "Could not resend the verification code. Try again later.");
+      return sendOtpFailure(res, error, "OTP resend");
     }
 
     challenge.codeHash = hashOtp(challengeId, code);

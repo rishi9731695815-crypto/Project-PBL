@@ -14,7 +14,7 @@ export async function updateUser(id, updates) { try { const { data } = await cli
 export async function getTrendingSchemes() { try { const { data } = await client.get("/analytics/trending-schemes"); return { topSchemes: data.topSchemes || [], chartData: data.chartData || [] }; } catch { return { topSchemes: [], chartData: [] }; } }
 export async function getUserDashboard() { const { data } = await client.get("/dashboard"); return data; }
 export async function trackSchemeApplication(id, schemeName) { try { await client.post(`/schemes/${encodeURIComponent(id)}/application-click`, { schemeName }); } catch { /* Application counts are best-effort if the API is unavailable. */ } }
-export async function askAssistant(message) { const { data } = await client.post("/assistant/chat", { message }, { timeout: 40000 }); return data.answer; }
+export async function askAssistant(message, { signal, history = [] } = {}) { const { data } = await client.post("/assistant/chat", { message, history }, { timeout: 40000, signal }); return data.answer; }
 export async function getAccountSavedSchemes() { const { data } = await client.get("/auth/saved-schemes"); return data.savedSchemes || []; }
 export async function saveAccountSavedSchemes(savedSchemes) { const { data } = await client.put("/auth/saved-schemes", { savedSchemes }); return data.savedSchemes || []; }
 export async function submitFeedback(feedback) { const { data } = await client.post("/feedback", feedback); return data; }

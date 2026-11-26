@@ -1020,7 +1020,8 @@ body, button, input, select { font-family: var(--font-ui); }
 .site .empty-state { color: #a6b4cc; border-color: rgb(119 153 215 / 28%); background: #0d1830; }
 .site .empty-state h3 { color: #e8efff; }
 
-.site .modal-backdrop { background: rgb(3 7 18 / 76%); backdrop-filter: blur(10px); }
+.site .modal-backdrop { background: rgb(3 7 18 / 76%); backdrop-filter: blur(4px); }
+.site .assistant-backdrop { contain: layout paint; }
 .site .assistant-panel,
 .site .details-panel {
   color: #d9e3f6;
@@ -1028,6 +1029,10 @@ body, button, input, select { font-family: var(--font-ui); }
   background: #0d172c;
   box-shadow: 0 28px 90px rgb(0 0 0 / 48%);
 }
+.site .assistant-panel { backdrop-filter: none; }
+.site .scheme-assistant-prompt { margin-top: 2px; }
+.site .scheme-assistant-prompt .prompt-bar__field { border: 1px solid rgb(132 160 208 / 25%); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 8%); }
+.site .scheme-assistant-prompt .prompt-bar__field:focus-within { border-color: rgb(104 169 255 / 65%); }
 .site .panel-heading strong,
 .site .details-panel h2 { color: #edf3ff; }
 .site .panel-heading span,
@@ -1103,8 +1108,8 @@ body, button, input, select { font-family: var(--font-ui); }
   .site .main-nav { background: #091226; border-color: rgb(125 155 215 / 18%); }
 }
 
-.site .main-nav { gap: 18px; font-size: .84rem; }
-.site .main-nav > button { font-size: .84rem; }
+.site .main-nav { gap: 18px; font-size: .9rem; }
+.site .main-nav > button { font-size: .9rem; }
 .language-switch {
   display: inline-flex;
   align-items: center;
@@ -1425,7 +1430,6 @@ body, button, input, select { font-family: var(--font-ui); }
 .profile-photo-error { margin:8px 0 0; color:#ffb4b4; font-size:.78rem; }
 @media(max-width:400px) { .profile-overview__identity { align-items:flex-start; } .profile-photo-upload { max-width:100%; } }
 .profile-edit-form { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
-.topbar-brand-group{display:flex;align-items:center;gap:13px;min-width:0}
 .profile-edit-form .profile-info-card { display:grid; align-content:start; gap:14px; }
 .profile-edit-field { display:grid; gap:7px; color:#aebfda; font-size:.82rem; font-weight:600; }
 .profile-edit-field input { width:100%; min-width:0; padding:11px 12px; border:1px solid rgb(121 153 211 / 25%); border-radius:8px; color:#edf3ff; background:#09152a; font:inherit; font-weight:450; }

@@ -1,15 +1,18 @@
+import { memo } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import rehypePrism from "rehype-prism-plus/common";
 
-export default function AssistantMarkdown({ children }) {
+const markdownPlugins = [remarkGfm];
+
+function AssistantMarkdown({ children }) {
   return <div className="assistant-markdown">
     <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      rehypePlugins={[rehypePrism]}
+      remarkPlugins={markdownPlugins}
       components={{
         a: ({ node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
       }}
     >{children}</ReactMarkdown>
   </div>;
 }
+
+export default memo(AssistantMarkdown);

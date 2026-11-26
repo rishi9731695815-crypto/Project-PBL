@@ -3,7 +3,6 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Bookmark, Languages, LogOut, Menu, UserRound, X } from "lucide-react";
 import SchemeDock from "./components/SchemeDock.jsx";
-import SchemeAssistant from "./components/SchemeAssistant.jsx";
 import InboxMenu from "./components/InboxMenu.jsx";
 import SchemeInfoModal from "./components/SchemeInfoModal.jsx";
 import Welcome from "./pages/Welcome.jsx";
@@ -14,6 +13,7 @@ import { translations } from "./lib/translations.js";
 import "./App.css";
 
 const AboutDeveloperPage = lazy(() => import("./pages/AboutDeveloperPage.jsx"));
+const SchemeAssistant = lazy(() => import("./components/SchemeAssistant.jsx"));
 const Home = lazy(() => import("./pages/Home.jsx"));
 const DotGrid = lazy(() => import("./components/DotGrid.jsx"));
 const Matcher = lazy(() => import("./pages/Matcher.jsx"));
@@ -302,7 +302,7 @@ export default function App() {
     {!introPage && !authPage && currentPage !== "about" && !adminPage && <div className="dot-grid-background" aria-hidden="true"><Suspense fallback={null}><DotGrid baseColor="#17417d" activeColor="#60a5fa" shape="square" dotSize={2} gap={30} proximity={145} strength={0.65} bounce={0.55} tension={0.3} returnDuration={0.8} shockRadius={300} shockStrength={3} swell={0.55} stretch={0.3} glow={0.78} fade={0.1} intro opacity={0.24} mouseInteraction clickShock /></Suspense></div>}
 
     {!authPage && !introPage && currentPage !== "about" && !adminPage && <header className="topbar">
-      <div className="topbar-brand-group"><button className="brand" onClick={() => navigateTo("home")} aria-label={t("home")}><span className="brand-mark"><img src="/scheme-civic-logo.png" alt="" /></span><span className="brand-name">Jan<span>Sahay</span></span></button>{user && <InboxMenu user={user}/>}</div>
+      <button className="brand" onClick={() => navigateTo("home")} aria-label={t("home")}><span className="brand-mark"><img src="/scheme-civic-logo.png" alt="" /></span><span className="brand-name">Jan<span>Sahay</span></span></button>
       <button className="mobile-menu-button" onClick={() => setMenuOpen((open) => !open)} aria-label={t("menu")}>{menuOpen ? <X /> : <Menu />}</button>
       <nav className={menuOpen ? "main-nav open" : "main-nav"}>
         <button className={activePage === "explore" ? "active" : ""} onClick={() => navigateTo("explore")}>{t("explore")}</button>
@@ -310,6 +310,7 @@ export default function App() {
         <button className={activePage === "saved" ? "nav-save active" : "nav-save"} onClick={() => navigateTo("explore", true)}><Bookmark size={15} /> {t("saved")} <span>{saved.length}</span></button>
         <label className="language-switch"><Languages size={16} aria-hidden="true" /><span className="sr-only">{t("language")}</span><select value={language} onChange={(event) => changeLanguage(event.target.value)} aria-label={t("language")}><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select></label>
         {user ? <>
+          <InboxMenu user={user}/>
           {(user.role === "admin" || user.isAdmin === true) && <button className="account-link" onClick={() => navigateTo("admin")}>Admin</button>}
           <button className={activePage === "profile" ? "active account-link" : "account-link"} onClick={() => navigateTo("profile")}><UserRound size={16} /> {t("profile")}</button>
           <button className="account-link" onClick={() => { logout(); navigateTo("intro"); }}><LogOut size={16} /> {t("signout")}</button>
@@ -354,7 +355,7 @@ export default function App() {
       </AnimatePresence>
     </main>
 
-    {modal === "assistant" && <SchemeAssistant onClose={() => setModal(null)} allSchemes={schemes} user={user} t={t} />}
+    {modal === "assistant" && <Suspense fallback={null}><SchemeAssistant onClose={() => setModal(null)} allSchemes={schemes} user={user} t={t} /></Suspense>}
     {modal?.type === "google-preferences" && <div className="modal-backdrop" onMouseDown={() => setModal(null)}><section className="google-preferences-modal" role="dialog" aria-modal="true" aria-labelledby="google-preferences-title" onMouseDown={(event) => event.stopPropagation()}><h2 id="google-preferences-title">What kind of schemes should we recommend?</h2><p>Choose any that fit you. You can change these later in your profile.</p><div className="google-preferences-options">{availableCategories.map((category) => <label key={category}><input type="checkbox" checked={googleCategories.includes(category)} onChange={(event) => { setGooglePreferencesError(""); setGoogleCategories((items) => event.target.checked ? [...items, category] : items.filter((item) => item !== category)); }} />{category}</label>)}</div>{googlePreferencesError && <p className="profile-save-error" role="alert">{googlePreferencesError}</p>}<div className="google-preferences-actions"><button type="button" className="secondary-button" onClick={() => setModal(null)}>Skip for now</button><button type="button" className="primary-button" onClick={saveGooglePreferences}>Save preferences</button></div></section></div>}
     {modal?.type === "scheme-info" && <SchemeInfoModal scheme={modal.scheme} onClose={() => setModal(null)} t={t} localized={localized} />}
     {!authPage && !introPage && currentPage !== "about" && <SchemeDock savedCount={saved.length} currentPage={activePage} isAssistantOpen={modal === "assistant"} isAdmin={user?.role === "admin" || user?.isAdmin === true} onAdmin={() => navigateTo("admin")} t={t} onHome={() => navigateTo("home")} onExplore={() => navigateTo("explore")} onFindMatch={() => navigateTo("matcher")} onSaved={() => navigateTo("explore", true)} onAssistant={() => openModal("assistant")} onProfile={() => navigateTo("profile")} />}
