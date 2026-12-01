@@ -4,6 +4,7 @@ import websiteKnowledge from "../data/websiteKnowledge.js";
 
 const normalize = (value) => String(value || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 const stopWords = new Set("a an and are about all any can could do does for from have help how i in is it me my of on or our please scheme schemes tell the this to what which who with website site".split(" "));
+const genericSchemeTerms = new Set("a an available best better good great housing education healthcare health financial finance business farming agricultural student farmer suitable recommended right top popular current latest scheme schemes option options support".split(" "));
 const personalNamePattern = /\b(who am i|what(?:'s| is) my name|my name)\b/i;
 const personalSavedPattern = /\b(my saved|my bookmarked|saved by me|saved ones?|did i save|have i saved|do i have (?:any )?(?:saved schemes|schemes saved)|do i have (?:any )?saved|what are my saved|which schemes did i save|what(?:'s| is) saved (?:in|on) my account|schemes saved for me)\b/i;
 const asksHighestBenefit = (question) => /\b(highest|largest|biggest|maximum|max|most|more|greater|best|better|paying|paid|payout)\b/i.test(question)
@@ -25,7 +26,14 @@ function requestedSchemeName(question) {
   ];
   for (const pattern of patterns) {
     const match = question.match(pattern);
-    if (match?.[1]) return match[1].replace(/[?.!,;:]+$/g, "").trim();
+    if (match?.[1]) {
+      const candidate = match[1].replace(/[?.!,;:]+$/g, "").trim();
+      const words = normalize(candidate).split(" ");
+      // Phrases such as “the best housing scheme” describe a request, not a
+      // literal scheme name. Let those reach catalogue retrieval and Groq.
+      if (words.length && words.some((word) => genericSchemeTerms.has(word))) continue;
+      return candidate;
+    }
   }
   return "";
 }
@@ -214,7 +222,7 @@ export async function chatWithAssistant(req, res) {
     }
 
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-    const [schemes, trending] = await Promise.all([
+    const [schemes, trendingRecords] = await Promise.all([
       Scheme.find().sort({ createdAt: -1 }).select("id name category description summary eligibility benefit documents procedure checklistNote link official need audience").limit(1000).lean(),
       SchemeApplication.aggregate([
         { $match: { createdAt: { $gte: since } } },
@@ -223,9 +231,32 @@ export async function chatWithAssistant(req, res) {
         { $limit: 10 },
       ]),
     ]);
+    const currentNames = new Map(schemes.map((scheme) => [String(scheme.id), scheme.name]));
+    const trending = trendingRecords
+      .filter((item) => currentNames.has(String(item._id)))
+      .map((item) => ({ ...item, name: currentNames.get(String(item._id)) }));
     // The catalogue is capped at 1,000 records, so the fetched live records are
     // also the authoritative count. Avoid a second count query on every chat.
     const totalSchemes = schemes.length;
+
+    const normalizedQuestion = ` ${normalize(question)} `;
+    const categoryNames = [...new Set(schemes.map((scheme) => scheme.category).filter(Boolean))]
+      .sort((left, right) => normalize(right).length - normalize(left).length);
+    const requestedCategory = categoryNames.find((category) => normalizedQuestion.includes(` ${normalize(category)} `));
+    const asksForCategoryList = Boolean(requestedCategory)
+      && /\b(?:all|every|list|show|tell|name|which|what)\b/i.test(question)
+      && /\bschemes?\b/i.test(question)
+      && /\b(?:related|in|under|from|for|category|area)\b/i.test(question);
+    if (asksForCategoryList) {
+      const matchingSchemes = schemes.filter((scheme) => normalize(scheme.category) === normalize(requestedCategory));
+      if (!matchingSchemes.length) {
+        return res.json({ answer: `I couldn't find any ${requestedCategory} schemes in the current JanSahay catalogue.` });
+      }
+      const matchingIds = new Set(matchingSchemes.map((scheme) => String(scheme.id)));
+      const categoryPrompt = `${buildSystemPrompt({ schemes: matchingSchemes, catalogueNames: matchingSchemes.map((scheme) => scheme.name), trending: trending.filter((item) => matchingIds.has(String(item._id))), totalSchemes })}\n\nThe user asked for schemes in the ${requestedCategory} category. Answer only with the matching schemes supplied above. State that these records come from JanSahay's current catalogue; include each scheme's stored benefit when present. Do not list schemes from other categories.`;
+      const answer = await answerWithCurrentCatalogue(question, categoryPrompt, matchingSchemes.map((scheme) => scheme.name), history);
+      return res.json({ answer });
+    }
 
     const asksForCatalogueList = /\b(all|every|complete|full)\b.{0,35}\bschemes?\b|\b(?:list|show|name)\s+(?:(?:me|them|these|all|every|the)\s+){0,2}(?:all\s+)?schemes?\b|\b(?:can|could|would)\s+you\s+(?:please\s+)?(?:list|name)\s+(?:them|the schemes|all schemes|every scheme)\b|\b(?:what|which)\s+schemes?\s+(?:are\s+)?available\b|\bhow many schemes\b|\btotal number of schemes\b|\b(?:can|could)\s+you\s+name\s+them\b|\bwhat are (?:their|the scheme) names\b/i.test(question);
     if (asksForCatalogueList) {

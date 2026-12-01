@@ -8,7 +8,7 @@ import SchemeInfoModal from "./components/SchemeInfoModal.jsx";
 import Welcome from "./pages/Welcome.jsx";
 import { schemes } from "./data/schemes.js";
 import { useAuth } from "./context/AuthContext.jsx";
-import { getAccountSavedSchemes, getSchemes, saveAccountSavedSchemes } from "./services/api.js";
+import { getAccountSavedSchemes, getSchemes, getSiteSettings, saveAccountSavedSchemes } from "./services/api.js";
 import { translations } from "./lib/translations.js";
 import "./App.css";
 
@@ -59,6 +59,7 @@ export default function App() {
   const reduceMotion = useReducedMotion();
   const [saved, setSaved] = useState([]);
   const [catalogue, setCatalogue] = useState(schemes);
+  const [heroImage, setHeroImage] = useState("");
   const [currentPage, setCurrentPage] = useState(() => pageFromPath(window.location.pathname));
   const [language, setLanguage] = useState(() => {
     try {
@@ -111,6 +112,12 @@ export default function App() {
     return () => { active = false; };
   }, [currentPage]);
 
+  useEffect(() => {
+    let active = true;
+    getSiteSettings().then((settings) => { if (active) setHeroImage(settings.heroImage || ""); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   const t = (key) => translations[language]?.[key] ?? translations.en[key] ?? key;
   const labels = {
     "All areas": "allAreas", Education: "needEducation", Healthcare: "needHealth", Housing: "needHousing",
@@ -155,25 +162,17 @@ export default function App() {
   }
 
   function openModal(value) {
+    if (typeof value !== "string") {
+      openSchemeInfo(value);
+      return;
+    }
     if (!user) {
-      if (typeof value === "string") setPendingAction({ kind: "modal", value });
-      else {
-        setSelectedSchemeId(value.id);
-        setPreviousPage(currentPage);
-        setPendingAction({ kind: "page", id: "details", savedView: false });
-      }
+      setPendingAction({ kind: "modal", value });
       setCurrentPage("login");
       navigate("/login", { replace: true });
       setModal(null);
       setMenuOpen(false);
       setAuthError("");
-      return;
-    }
-    if (typeof value !== "string") {
-      setSelectedSchemeId(value.id);
-      setPreviousPage(currentPage);
-      setCurrentPage("details");
-      navigate(pathForPage("details", value.id));
       return;
     }
     setModal(value);
@@ -326,7 +325,7 @@ export default function App() {
         <motion.div key={authPage ? "auth" : currentPage} className="page-transition" initial={reduceMotion ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={reduceMotion ? undefined : { opacity: 0, y: -8 }} transition={{ duration: reduceMotion ? 0 : 0.24, ease: [0.22, 1, 0.36, 1] }}>
           <Suspense fallback={<div style={{ minHeight: "65vh" }} aria-label="Loading page" />}>
           {currentPage === "intro" && <Welcome t={t} onNavigate={navigateTo} />}
-          {currentPage === "home" && <Home t={t} navigateTo={navigateTo} openAssistant={() => openModal("assistant")} user={user} onDetails={openModal} />}
+          {currentPage === "home" && <Home t={t} navigateTo={navigateTo} openAssistant={() => openModal("assistant")} user={user} onDetails={openModal} heroImage={heroImage} />}
           {currentPage === "matcher" && <Matcher catalogue={catalogue} t={t} localized={localized} onDetails={openModal} />}
           {currentPage === "explore" && <Schemes schemes={catalogue} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} />}
           {currentPage === "saved" && <SavedSchemes schemes={catalogue} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} onBrowseAll={() => navigateTo("explore")} />}
@@ -335,7 +334,7 @@ export default function App() {
           {currentPage === "details" && <SchemeDetails schemeId={selectedSchemeId} t={t} localized={localized} onBack={backFromDetails} />}
           {currentPage === "notfound" && <NotFound />}
           {currentPage === "feedback" && <FeedbackPage onBack={() => navigateTo("home")} onAbout={() => navigateTo("about")} />}
-          {adminPage && <Suspense fallback={<div style={{ minHeight: "65vh" }} aria-label="Loading admin panel" />}><AdminPanel /></Suspense>}
+          {adminPage && <Suspense fallback={<div style={{ minHeight: "65vh" }} aria-label="Loading admin panel" />}><AdminPanel heroImage={heroImage} onHeroImageChange={setHeroImage} /></Suspense>}
           </Suspense>
           {currentPage === "about" && <Suspense fallback={<div aria-label="Loading developer page" style={{ minHeight: "100vh", background: "#000" }} />}><AboutDeveloperPage onBack={() => navigateTo(location.state?.from || "home")} onFeedback={() => navigateTo("feedback")} /></Suspense>}
           {!authPage && !introPage && currentPage !== "details" && currentPage !== "about" && <footer className={adminPage ? "site-footer admin-site-footer" : "site-footer"}>

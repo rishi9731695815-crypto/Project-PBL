@@ -29,7 +29,8 @@ export default function ChatAssistant() {
     setInput("");
     setBusy(true);
     try {
-      const answer = await askAssistant(text);
+      const history = messages.slice(-6).map(({ role, text: content }) => ({ role, content }));
+      const answer = await askAssistant(text, { history });
       setMessages((items) => [...items, { role: "assistant", text: answer }]);
     } catch (error) {
       setMessages((items) => [...items, { role: "assistant", text: assistantErrorMessage(error) }]);

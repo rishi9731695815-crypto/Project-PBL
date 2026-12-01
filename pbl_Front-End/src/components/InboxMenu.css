@@ -14,7 +14,7 @@
 .inbox-message:hover{border-color:#4775bb;background:#142747}
 .inbox-message.is-unread:before{position:absolute;top:13px;right:13px;width:7px;height:7px;border-radius:50%;background:#6da9ff;content:"";box-shadow:0 0 9px #5b9bff}
 .inbox-message-type{font-size:9px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
-.inbox-message-type.is-scheme{color:#8bc8d2}.inbox-message-type.is-reply{color:#b69cff}
+.inbox-message-type.is-scheme{color:#8bc8d2}.inbox-message-type.is-removed{color:#ff9ca8}.inbox-message-type.is-reply{color:#b69cff}
 .inbox-message strong{padding-right:10px;color:#edf4ff;font-size:12px}
 .inbox-message-date{color:#8298ba;font-size:10px}
 .inbox-message-copy{color:#b4c4dd;font-size:11px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}

@@ -2,8 +2,9 @@ import { ArrowDownRight, MessageCircle } from "lucide-react";
 import PatternWaves from "./PatternWaves.jsx";
 import "./HomeHero.css";
 
-export default function HomeHero({ t, navigateTo, openAssistant }) {
-  return <section className="home-hero" aria-labelledby="home-hero-title">
+export default function HomeHero({ t, navigateTo, openAssistant, heroImage = "" }) {
+  return <section className={`home-hero${heroImage ? " home-hero--custom-image" : ""}`} aria-labelledby="home-hero-title">
+    {heroImage && <img className="home-hero__background" src={heroImage} alt="" aria-hidden="true" />}
     <div className="home-hero__surface" aria-hidden="true" />
     <PatternWaves
       className="home-hero__pattern"

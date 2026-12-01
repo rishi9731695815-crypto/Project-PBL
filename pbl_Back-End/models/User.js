@@ -14,7 +14,7 @@ const userSchema = new mongoose.Schema({
   preferredCategories: { type: [String], default: [] },
   inbox: {
     type: [{
-      type: { type: String, enum: ["feedback-reply", "scheme-update"], required: true },
+      type: { type: String, enum: ["feedback-reply", "scheme-added", "scheme-update", "scheme-removed"], required: true },
       title: { type: String, required: true, trim: true, maxlength: 180 },
       message: { type: String, required: true, trim: true, maxlength: 2000 },
       sourceId: { type: String, default: "", maxlength: 120 },

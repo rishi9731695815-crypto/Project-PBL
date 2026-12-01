@@ -5,6 +5,7 @@ import SchemeSaveToggle from "./SchemeSaveToggle.jsx";
 
 export default function PortalSchemeCard({ scheme, saved, onSave, onDetails, t, localized }) {
   const [flipped, setFlipped] = useState(false);
+  const cardImage = scheme.image || scheme.imageUrl || scheme.thumbnail || "";
 
   return <article className={`scheme-card flip-scheme-card ${scheme.color}`}>
     <SchemeSaveToggle
@@ -19,9 +20,10 @@ export default function PortalSchemeCard({ scheme, saved, onSave, onDetails, t, 
       flipped={flipped}
       onFlipChange={setFlipped}
       label={scheme.name}
-      front={<div className="scheme-flip-copy scheme-flip-front">
+      front={<div className={`scheme-flip-copy scheme-flip-front${cardImage ? " has-art" : ""}`}>
         <span className="category-tag">{localized(scheme.category)}</span>
         <h3>{scheme.name}</h3>
+        {cardImage && <div key={cardImage} className="scheme-card-art"><img src={cardImage} alt={`${scheme.name} scheme`} loading="lazy" onError={event => { event.currentTarget.parentElement.hidden = true; }}/></div>}
         <span className="flip-prompt">{t("selectCard")} <RotateCcw size={14} /></span>
       </div>}
       back={<div className="scheme-flip-copy scheme-flip-back">

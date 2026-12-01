@@ -12,7 +12,7 @@
 
 .home-hero__surface {
   position: absolute;
-  z-index: 0;
+  z-index: 1;
   inset: 0;
   overflow: hidden;
   background:
@@ -21,10 +21,17 @@
     radial-gradient(ellipse at 88% 4%, rgb(38 90 212 / 35%), transparent 42%),
     linear-gradient(115deg, #070b1a 4%, #101a46 52%, #09132f 100%);
 }
+.home-hero__background { position: absolute; z-index: 0; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 48%; }
+.home-hero--custom-image .home-hero__surface {
+  background:
+    radial-gradient(ellipse at 50% 32%, rgb(33 67 170 / 34%), transparent 52%),
+    linear-gradient(90deg, rgb(5 11 28 / 69%), rgb(7 17 42 / 39%) 52%, rgb(5 11 28 / 61%)),
+    linear-gradient(0deg, rgb(5 11 28 / 76%), transparent 70%);
+}
 
 .home-hero__pattern {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   inset: 0;
   width: 100%;
   height: 100%;
@@ -32,7 +39,7 @@
 
 .home-hero__wordmark {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   right: -2vw;
   bottom: 34px;
   left: -2vw;
@@ -46,7 +53,7 @@
 }
 .home-hero__content {
   position: relative;
-  z-index: 3;
+  z-index: 4;
   width: min(900px, 100%);
   margin: auto;
   text-align: center;

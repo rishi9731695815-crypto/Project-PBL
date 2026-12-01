@@ -35,8 +35,7 @@ export default function SchemeDetails({ schemeId, t, localized, onBack }) {
   return <article className="scheme-detail-page page-width">
     <button className="detail-back" onClick={onBack}><ArrowLeft size={17} /> {t("backToSchemes")}</button>
     <div className="scheme-detail-card">
-      <span className="category-tag">{localized(scheme.category)}</span>
-      <p className="eyebrow">{t("schemeOverview")}</p>
+      <p className="eyebrow scheme-detail-kicker">{localized(scheme.category)} · {t("details")}</p>
       <h1>{scheme.name}</h1>
       <p className="details-summary">{scheme.summary || scheme.description}</p>
       <dl className="details-list">

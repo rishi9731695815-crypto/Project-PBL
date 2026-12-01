@@ -20,7 +20,7 @@ function DashboardCard({ children, className = "" }) {
   </ElectricBorder>;
 }
 
-export default function Home({ t, navigateTo, openAssistant, user, onDetails }) {
+export default function Home({ t, navigateTo, openAssistant, user, onDetails, heroImage }) {
   const [dashboard, setDashboard] = useState(null);
   const [dashboardError, setDashboardError] = useState("");
   const preferenceKey = (user?.preferredCategories || []).slice().sort().join("|");
@@ -34,7 +34,7 @@ export default function Home({ t, navigateTo, openAssistant, user, onDetails }) 
   }, [user?.id, preferenceKey]);
 
   return <>
-    <HomeHero t={t} navigateTo={navigateTo} openAssistant={openAssistant} />
+    <HomeHero t={t} navigateTo={navigateTo} openAssistant={openAssistant} heroImage={heroImage} />
 
     {user && <section className="user-dashboard page-width" aria-label="Your JanSahay dashboard">
       <div className="user-dashboard-heading"><div><p className="eyebrow">PERSONALIZED FOR YOU</p><h1>Your dashboard</h1><p>Fresh schemes and popular starting points from the current catalogue.</p></div><button type="button" onClick={() => navigateTo("saved")}><Save size={16}/> Saved schemes</button></div>

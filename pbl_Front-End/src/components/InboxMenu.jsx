@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckCheck, Mail, X } from "lucide-react";
-import { getInbox, markAllInboxRead, markInboxRead } from "../services/api.js";
+import { getInbox, getSchemes, markAllInboxRead, markInboxRead } from "../services/api.js";
 import "./InboxMenu.css";
 
 export default function InboxMenu({ user }) {
@@ -13,7 +13,19 @@ export default function InboxMenu({ user }) {
   useEffect(() => {
     if (!user?.id) { setMessages([]); setOpen(false); return undefined; }
     let active = true;
-    getInbox().then((data) => { if (active) { setMessages(data.messages || []); setError(""); } })
+    Promise.all([getInbox(), getSchemes()]).then(([data, schemes]) => {
+      if (!active) return;
+      const activeIds = new Set(schemes.map((scheme) => String(scheme.id ?? scheme._id)));
+      const activeNames = new Set(schemes.map((scheme) => String(scheme.name || "").trim().toLocaleLowerCase()));
+      const visibleMessages = (data.messages || []).filter((message) => {
+        if (message.type !== "scheme-update" && message.type !== "scheme-added") return true;
+        const idIsActive = message.sourceId && activeIds.has(String(message.sourceId));
+        const titleName = String(message.title || "").replace(/\s+was (?:updated|added)$/i, "").trim().toLocaleLowerCase();
+        return idIsActive || (titleName && activeNames.has(titleName));
+      });
+      setMessages(visibleMessages);
+      setError("");
+    })
       .catch((requestError) => { if (active) setError(requestError.response?.data?.message || "Could not load your inbox."); });
     return () => { active = false; };
   }, [user?.id, open]);
@@ -47,7 +59,7 @@ export default function InboxMenu({ user }) {
       <header><div><h2>Inbox</h2><p>{unreadCount ? `${unreadCount} unread message${unreadCount === 1 ? "" : "s"}` : "Your JanSahay updates"}</p></div><button type="button" aria-label="Close inbox" onClick={() => setOpen(false)}><X size={17}/></button></header>
       {unreadCount > 0 && <button type="button" className="inbox-mark-all" onClick={markEverythingRead}><CheckCheck size={14}/> Mark all read</button>}
       {error && <p className="inbox-error" role="alert">{error}</p>}
-      <div className="inbox-message-list">{messages.length ? messages.map((message) => <button type="button" key={message._id} className={`inbox-message${message.readAt ? " is-read" : " is-unread"}`} onClick={() => markRead(message)}><span className={`inbox-message-type ${message.type === "scheme-update" ? "is-scheme" : "is-reply"}`}>{message.type === "scheme-update" ? "Scheme update" : "Feedback reply"}</span><strong>{message.title}</strong><span className="inbox-message-date">{new Date(message.createdAt).toLocaleString()}</span><span className="inbox-message-copy">{message.message}</span></button>) : !error && <p className="inbox-empty">No messages yet. Scheme updates and feedback replies will appear here.</p>}</div>
+      <div className="inbox-message-list">{messages.length ? messages.map((message) => <button type="button" key={message._id} className={`inbox-message${message.readAt ? " is-read" : " is-unread"}`} onClick={() => markRead(message)}><span className={`inbox-message-type ${message.type === "scheme-update" || message.type === "scheme-added" ? "is-scheme" : message.type === "scheme-removed" ? "is-removed" : "is-reply"}`}>{message.type === "scheme-added" ? "New scheme" : message.type === "scheme-update" ? "Scheme update" : message.type === "scheme-removed" ? "Scheme removed" : "Feedback reply"}</span><strong>{message.title}</strong><span className="inbox-message-date">{new Date(message.createdAt).toLocaleString()}</span><span className="inbox-message-copy">{message.message}</span></button>) : !error && <p className="inbox-empty">No messages yet. Scheme updates and feedback replies will appear here.</p>}</div>
     </section>}
   </div>;
 }

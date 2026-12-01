@@ -315,7 +315,7 @@ export async function updateCurrentUser(req, res) {
   if (Array.isArray(req.body.preferredCategories) && req.body.preferredCategories.length <= 20 && req.body.preferredCategories.every((item) => typeof item === "string" && item.trim() && item.length <= 100)) {
     allowed.preferredCategories = [...new Set(req.body.preferredCategories.map((item) => item.trim()))];
   }
-  const user = await User.findByIdAndUpdate(req.user._id, { $set: allowed }, { new: true, runValidators: true });
+  const user = await User.findByIdAndUpdate(req.user._id, { $set: allowed }, { returnDocument: "after", runValidators: true });
   return res.json({ user: publicUser(user) });
 }
 
@@ -329,6 +329,6 @@ export async function updateSavedSchemes(req, res) {
     return sendError(res, 400, "Saved schemes must be a list of valid scheme IDs.");
   }
   const uniqueIds = [...new Set(savedSchemes.map((id) => id.trim()))];
-  const user = await User.findByIdAndUpdate(req.user._id, { $set: { savedSchemes: uniqueIds } }, { new: true, runValidators: true });
+  const user = await User.findByIdAndUpdate(req.user._id, { $set: { savedSchemes: uniqueIds } }, { returnDocument: "after", runValidators: true });
   return res.json({ savedSchemes: user.savedSchemes || [] });
 }
