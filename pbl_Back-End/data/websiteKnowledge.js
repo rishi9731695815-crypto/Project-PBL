@@ -10,7 +10,7 @@ const websiteKnowledge = {
     { name: "Home and user dashboard", path: "/home", purpose: "Starting point for discovering support. Signed-in users see trending schemes, newest additions, and recommendations based on selected categories." },
     { name: "Explore schemes", path: "/schemes", purpose: "Search and browse the scheme catalogue by scheme, topic, need, or category." },
     { name: "Find my match", path: "/matcher", purpose: "Narrow scheme suggestions by the support someone is looking for and who it is for." },
-    { name: "Saved schemes", path: "/saved", purpose: "Review schemes bookmarked by the signed-in account." },
+    { name: "Saved Schemes", purpose: "Review schemes bookmarked by the signed-in account." },
     { name: "Scheme details", path: "/schemes/:id", purpose: "Review a scheme summary, potential benefit, eligibility, preparation checklist, steps, and official source when supplied." },
     { name: "Scheme guide", purpose: "Ask questions about JanSahay, catalogue information, and current scheme interest trends." },
     { name: "Profile", path: "/profile", purpose: "Review account details and preferences, including interface language." },

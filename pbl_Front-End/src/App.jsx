@@ -291,6 +291,7 @@ export default function App() {
   }
 
   const availableCategories = [...new Set([...schemes.flatMap((scheme) => [...(scheme.audience || []), scheme.category]), ...catalogue.flatMap((scheme) => [...(scheme.audience || []), scheme.category])].filter(Boolean))].sort();
+  const visibleSavedCount = saved.filter((savedId) => catalogue.some((scheme) => String(scheme.id ?? scheme._id) === String(savedId))).length;
   const authPage = currentPage === "login" || currentPage === "register";
   const activePage = currentPage === "saved" ? "saved" : currentPage;
   const backFromDetails = () => navigateTo(previousPage === "details" ? "explore" : previousPage);
@@ -306,7 +307,7 @@ export default function App() {
       <nav className={menuOpen ? "main-nav open" : "main-nav"}>
         <button className={activePage === "explore" ? "active" : ""} onClick={() => navigateTo("explore")}>{t("explore")}</button>
         <button className={activePage === "matcher" ? "active" : ""} onClick={() => navigateTo("matcher")}>{t("match")}</button>
-        <button className={activePage === "saved" ? "nav-save active" : "nav-save"} onClick={() => navigateTo("explore", true)}><Bookmark size={15} /> {t("saved")} <span>{saved.length}</span></button>
+        <button className={activePage === "saved" ? "nav-save active" : "nav-save"} onClick={() => navigateTo("explore", true)}><Bookmark size={15} /> {t("saved")} <span>{visibleSavedCount}</span></button>
         <label className="language-switch"><Languages size={16} aria-hidden="true" /><span className="sr-only">{t("language")}</span><select value={language} onChange={(event) => changeLanguage(event.target.value)} aria-label={t("language")}><option value="en">English</option><option value="hi">हिन्दी</option><option value="kn">ಕನ್ನಡ</option></select></label>
         {user ? <>
           <InboxMenu user={user}/>
@@ -330,7 +331,7 @@ export default function App() {
           {currentPage === "explore" && <Schemes schemes={catalogue} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} />}
           {currentPage === "saved" && <SavedSchemes schemes={catalogue} saved={saved} onSave={toggleSaved} onDetails={openModal} onViewMore={openSchemeInfo} t={t} localized={localized} onBrowseAll={() => navigateTo("explore")} />}
           {authPage && <AuthPage mode={currentPage === "register" ? "signup" : "login"} t={t} categories={availableCategories} error={authError} challenge={authChallenge} required={Boolean(pendingAction)} language={language} onLanguageChange={changeLanguage} onSubmit={currentPage === "register" ? submitSignup : submitLogin} onVerifyOTP={currentPage === "register" ? verifySignupCode : verifyLoginCode} onOtpVerified={() => { setAuthChallenge(null); continueAfterAuth(); }} onClearError={() => setAuthError("")} onResendOTP={resendAuthCode} onCancelOTP={cancelOtp} onNavigate={navigateTo} onHome={() => navigateTo("intro")} onGoogleSignIn={handleGoogleSignIn} />}
-          {currentPage === "profile" && user && <Profile user={user} categories={availableCategories} savedCount={saved.length} language={language} onLanguageChange={changeLanguage} onUpdateProfile={updateProfile} t={t} />}
+          {currentPage === "profile" && user && <Profile user={user} categories={availableCategories} savedCount={visibleSavedCount} language={language} onLanguageChange={changeLanguage} onUpdateProfile={updateProfile} t={t} />}
           {currentPage === "details" && <SchemeDetails schemeId={selectedSchemeId} t={t} localized={localized} onBack={backFromDetails} />}
           {currentPage === "notfound" && <NotFound />}
           {currentPage === "feedback" && <FeedbackPage onBack={() => navigateTo("home")} onAbout={() => navigateTo("about")} />}
@@ -357,6 +358,6 @@ export default function App() {
     {modal === "assistant" && <Suspense fallback={null}><SchemeAssistant onClose={() => setModal(null)} allSchemes={schemes} user={user} t={t} /></Suspense>}
     {modal?.type === "google-preferences" && <div className="modal-backdrop" onMouseDown={() => setModal(null)}><section className="google-preferences-modal" role="dialog" aria-modal="true" aria-labelledby="google-preferences-title" onMouseDown={(event) => event.stopPropagation()}><h2 id="google-preferences-title">What kind of schemes should we recommend?</h2><p>Choose any that fit you. You can change these later in your profile.</p><div className="google-preferences-options">{availableCategories.map((category) => <label key={category}><input type="checkbox" checked={googleCategories.includes(category)} onChange={(event) => { setGooglePreferencesError(""); setGoogleCategories((items) => event.target.checked ? [...items, category] : items.filter((item) => item !== category)); }} />{category}</label>)}</div>{googlePreferencesError && <p className="profile-save-error" role="alert">{googlePreferencesError}</p>}<div className="google-preferences-actions"><button type="button" className="secondary-button" onClick={() => setModal(null)}>Skip for now</button><button type="button" className="primary-button" onClick={saveGooglePreferences}>Save preferences</button></div></section></div>}
     {modal?.type === "scheme-info" && <SchemeInfoModal scheme={modal.scheme} onClose={() => setModal(null)} t={t} localized={localized} />}
-    {!authPage && !introPage && currentPage !== "about" && <SchemeDock savedCount={saved.length} currentPage={activePage} isAssistantOpen={modal === "assistant"} isAdmin={user?.role === "admin" || user?.isAdmin === true} onAdmin={() => navigateTo("admin")} t={t} onHome={() => navigateTo("home")} onExplore={() => navigateTo("explore")} onFindMatch={() => navigateTo("matcher")} onSaved={() => navigateTo("explore", true)} onAssistant={() => openModal("assistant")} onProfile={() => navigateTo("profile")} />}
+    {!authPage && !introPage && currentPage !== "about" && <SchemeDock savedCount={visibleSavedCount} currentPage={activePage} isAssistantOpen={modal === "assistant"} isAdmin={user?.role === "admin" || user?.isAdmin === true} onAdmin={() => navigateTo("admin")} t={t} onHome={() => navigateTo("home")} onExplore={() => navigateTo("explore")} onFindMatch={() => navigateTo("matcher")} onSaved={() => navigateTo("explore", true)} onAssistant={() => openModal("assistant")} onProfile={() => navigateTo("profile")} />}
   </div>;
 }
