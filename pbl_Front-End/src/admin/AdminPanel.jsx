@@ -63,6 +63,7 @@ export default function AdminPanel({ heroImage = "", onHeroImageChange = () => {
       .catch((e) => { if (active) setError(e.response?.data?.message || "Could not load feedback responses."); });
     return () => { active = false; };
   }, [page]);
+  useEffect(() => { window.scrollTo({ top: 0, left: 0, behavior: "instant" }); }, [page]);
   useEffect(() => { localStorage.setItem("jansahay-admin-sidebar-collapsed", String(sidebarCollapsed)); }, [sidebarCollapsed]);
   function go(next) { setPage(next); history.pushState({}, "", next === "dashboard" ? "/admin" : `/admin/${next}`); }
   useEffect(() => { const pop = () => setPage(location.pathname.split("/")[2] || "dashboard"); addEventListener("popstate", pop); return () => removeEventListener("popstate", pop); }, []);
